@@ -215,6 +215,12 @@ def main() -> int:
             if got >= per_cat:
                 break
             ids = search_entries(node, rows=args.rows)
+            # RCSB returns score/accession-ordered hits, so recent depositions
+            # of one complex sit adjacent. Walk the list with a deterministic
+            # stride to sample across it instead of taking a leading run.
+            if len(ids) > per_cat * 2:
+                stride = max(1, len(ids) // (per_cat * 3))
+                ids = [ids[i] for i in range(0, len(ids), stride)] + ids
             print(f"    query {qtext}: {len(ids)} entries")
             for pid in ids:
                 if got >= per_cat or pid in seen:
@@ -234,10 +240,18 @@ def main() -> int:
                     vir = [c["is_viral"] for c in rec["chains"]]
                     if sorted(vir) != [False, True]:
                         continue      # viral-viral or host-host, not virus x host
-                sig = tuple(sorted(c["seq"][:80] for c in rec["chains"]))
-                if sig in sigs:
-                    continue      # re-deposition of a complex already kept
-                sigs.add(sig)
+                # Dedupe on sequence AND on the normalised description pair:
+                # successive depositions of one complex (e.g. VP1 x M6 across
+                # 12PG/12TX/12TY/12TZ) differ by a few residues and would
+                # otherwise consume most of a category's slots.
+                seqsig = tuple(sorted(c["seq"][:80] for c in rec["chains"]))
+                namesig = tuple(sorted(
+                    re.sub(r"[^a-z0-9]+", "", c["name"].lower())[:24]
+                    for c in rec["chains"]))
+                if seqsig in sigs or namesig in sigs:
+                    continue
+                sigs.add(seqsig)
+                sigs.add(namesig)
                 rec["category"] = cat
                 rec["found_by"] = qtext
                 kept.append(rec)
