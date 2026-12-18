@@ -101,7 +101,7 @@ def build_malaco_db(cache_dir: Path) -> list[tuple[str, str]]:
             continue
         cds = p0.parse_genbank_cds(text, acc)
         for c in cds:
-            seq = (c.get("translation") or "").rstrip("*")
+            seq = (c.get("seq") or "").rstrip("*")
             if len(seq) >= 40:
                 recs.append((f"{acc}_{c.get('protein_id') or c.get('orf_label')}", seq))
         log(f"    {acc} ({label}): {len(cds)} CDS")
