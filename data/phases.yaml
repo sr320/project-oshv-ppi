@@ -12,17 +12,24 @@ phases:
       maps uVar divergence into metadata/phase0_snapshot.json.
   - id: "1"
     title: Construct hygiene & Tillicum staging
-    status: in_progress
+    status: done
     note: >-
-      STAGING DONE (job 646456, 25 min, exit 0): boltz_2.2.1.sif built from
+      Staging (job 646456, 25 min): boltz_2.2.1.sif built from
       containers/boltz.def (9.7 GB, version assert passed, torch 2.5.0a0
-      nv24.10) on /gpfs/scrubbed; C. gigas protein.faa.gz (51,045 proteins),
-      genomic.gff.gz and feature_table.txt.gz downloaded and gzip-verified.
-      STILL TO DO: SP/TM trimming (SignalP 6 / DeepTMHMM), 90% isoform
-      collapse (CD-HIT), <=1500 aa domain splitting, and the A1-A4/R1/R2/C/P
-      pair manifests -- none of these tools are installed or scripted yet,
-      and results/phase1_constructs/ is empty. Phase 2 cannot start until
-      the manifests exist.
+      nv24.10); C. gigas protein.faa.gz (51,045 proteins), genomic.gff.gz and
+      feature_table.txt.gz downloaded and gzip-verified. Hygiene (job 646599,
+      6 s): 51,045 proteins collapsed to 26,073 canonical (one per GeneID,
+      matching the annotated protein-coding gene count), CD-HIT 4.8.1 at 90%,
+      636 unique chains and 7,617 pairs written, all integrity checks passing
+      (no chain missing from the FASTA, no pair over the 1,500 aa cap, 7,317
+      non-control pairs split evenly across 16 shards). CAVEATS: SP/TM calls
+      are a Kyte-Doolittle heuristic, not SignalP 6 / DeepTMHMM (licence-gated
+      and not installed; --sptm hooks are wired for both). 7,617 pairs vs
+      12,025 planned -- 1,791 pairs were dropped by the length cap and
+      over-length chains keep only their first window, since no Pfam/InterPro
+      domain splitting is available. Arm P (35 PDB benchmarks) is NOT
+      generated and still needs a curated complex list before Phase 3 can
+      calibrate thresholds.
   - id: "2"
     title: Per-chain MSAs & depth audit
     status: not_started

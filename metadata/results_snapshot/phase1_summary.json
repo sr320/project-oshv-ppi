@@ -1,0 +1,24 @@
+{
+  "seed": 1,
+  "sptm_method": "heuristic",
+  "host_collapse_method": "cd-hit",
+  "identity": 0.9,
+  "max_complex_len": 1500,
+  "viral_orfs_in": 118,
+  "host_proteins_in": 51045,
+  "host_canonical": 26073,
+  "unique_chains": 636,
+  "pairs_by_arm": {
+    "A1": 2450,
+    "A2": 914,
+    "A3": 1157,
+    "A4": 418,
+    "C": 300,
+    "R1": 1778,
+    "R2": 600
+  },
+  "pairs_total": 7617,
+  "pairs_dropped_over_cap": 1791,
+  "shards": 16,
+  "benchmark_arm_P": "not generated - requires a curated PDB complex list"
+}
