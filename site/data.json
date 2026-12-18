@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-18T15:43:53+00:00",
-  "commit": "09007d8",
+  "generated_at": "2026-12-18T16:17:45+00:00",
+  "commit": "feb4308",
   "repo_url": "https://github.com/sr320/project-oshv-ppi",
   "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-oshv-ppi",
   "gannet_available": false,
@@ -77,9 +77,9 @@
     },
     {
       "id": "4",
-      "title": "Sharded Boltz-2 seed-1 screen",
+      "title": "Seed-1 discovery screen",
       "status": "not_started",
-      "note": "slurm/04_boltz2_screen_array.sbatch (--array=0-15, 1x H200 per task) folds all 12,025 seed-1 pairs across Arms A1-A4, R1, and R2 and extracts ipSAE, pDockQ2, interface pLDDT, cross-group ipTM, pDockQ, and BSA."
+      "note": "IMPLEMENTED and ready, gated on Phase 3. scripts/04_screen_shard.py folds one shard per Slurm array task across the 11,589 screen pairs (16 shards, ~725 each, max complex 1495 aa), throttled to 4 concurrent H200s since the partition is shared. Hits are flagged using Phase 3's calibrated cutoffs where available and the inherited caligus thresholds otherwise; which source was used is recorded in every shard summary, because a screen scored on inherited thresholds is a weaker claim than one scored on this campaign's own null. The sbatch refuses to start unless Phase 3 reported clean_extraction, overridable with ALLOW_UNCALIBRATED=1. Folding and scoring are shared with Phase 3 via scripts/lib_fold.py so the screen cannot drift from the path the thresholds were calibrated on. Resumable: rows are appended and fsynced per batch, scored pairs are skipped, and a clean stop at 450 min avoids being killed mid-batch, so resuming is just resubmitting the same array index. Rows whose fold produced no output are refolded rather than cached as done -- otherwise a transient OOM or dead node would drop that pair from the screen permanently. Dry run against the real manifests confirms shard 00 selects 725 pairs and writes nothing."
     },
     {
       "id": "5",
