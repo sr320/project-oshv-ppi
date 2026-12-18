@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-18T12:59:07+00:00",
-  "commit": null,
+  "generated_at": "2026-12-18T13:07:35+00:00",
+  "commit": "b7e4200",
   "repo_url": "https://github.com/sr320/project-oshv-ppi",
   "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-oshv-ppi",
   "gannet_available": false,
@@ -40,7 +40,9 @@
   "totals": {
     "phases": 7,
     "phases_done": 1,
-    "in_progress": [],
+    "in_progress": [
+      "Construct hygiene & Tillicum staging"
+    ],
     "planned_seed1_pairs": 12025,
     "planned_replication_runs": 1300,
     "planned_new_msas": 960,
@@ -58,7 +60,7 @@
     {
       "id": "1",
       "title": "Construct hygiene & Tillicum staging",
-      "status": "not_started",
+      "status": "in_progress",
       "note": "slurm/01_stage_boltz_and_dbs.sbatch builds the Boltz-2 2.2.1 Apptainer container in /tmp, stages weights/CCD to /gpfs/scrubbed, pulls C. gigas protein.faa.gz + genomic.gff.gz, trims SP/TM regions, collapses 90% isoform redundancy, and writes arm pair manifests."
     },
     {

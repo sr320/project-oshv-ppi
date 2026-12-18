@@ -12,7 +12,7 @@ phases:
       maps uVar divergence into metadata/phase0_snapshot.json.
   - id: "1"
     title: Construct hygiene & Tillicum staging
-    status: not_started
+    status: in_progress
     note: >-
       slurm/01_stage_boltz_and_dbs.sbatch builds the Boltz-2 2.2.1 Apptainer
       container in /tmp, stages weights/CCD to /gpfs/scrubbed, pulls C. gigas
