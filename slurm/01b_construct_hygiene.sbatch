@@ -40,6 +40,14 @@ else
     echo "WARNING: ${HYGIENE_ENV} not found; cd-hit unavailable, script will fall back." >&2
 fi
 
+# Arm P benchmarks are discovered from RCSB (needs outbound HTTPS). Built
+# once and cached as results/phase1_constructs/arm_p_benchmarks.json.
+if [[ ! -s "${REPO_ROOT}/results/phase1_constructs/arm_p_benchmarks.json" ]]; then
+    echo "Building arm P benchmark set from RCSB..."
+    python3 "${REPO_ROOT}/scripts/01c_build_arm_p.py" || \
+        echo "WARNING: arm P build failed; continuing without benchmarks." >&2
+fi
+
 echo "[$(date)] Phase 1b: construct hygiene (sp/tm=${SPTM_METHOD:-heuristic}, id=0.90, cap=${MAX_COMPLEX_LEN})"
 command -v cd-hit || echo "cd-hit: NOT FOUND"
 

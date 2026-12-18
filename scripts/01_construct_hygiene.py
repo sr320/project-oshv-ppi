@@ -515,6 +515,17 @@ def categorise_host(prots):
     return cats
 
 
+def load_arm_p(path: Path):
+    """Load the verified PDB benchmark complexes built by 01c_build_arm_p.py."""
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return []
+    return data.get("complexes", [])
+
+
 # ------------------------------------------------------------------- build
 
 def make_chain(cid, species, arm, seq, topo, trim, split="none", source=""):
@@ -727,8 +738,27 @@ def main() -> int:
             if lo <= v["length_aa"] + h["length_aa"] <= hi:
                 add("R2", v, h)
 
+    # --- P: positive PDB benchmarks -----------------------------------------
+    p_complexes = load_arm_p(OUT / "arm_p_benchmarks.json")
+    p_kept = 0
+    for cx in p_complexes:
+        c0, c1 = cx["chains"][0], cx["chains"][1]
+        if len(c0["seq"]) + len(c1["seq"]) > args.max_complex:
+            continue
+        ids = []
+        for side, ch in (("1", c0), ("2", c1)):
+            cid = f"{cx['pdb_id']}_{ch['entity_id']}|P"
+            chain = make_chain(cid, "pdb_benchmark", "P", ch["seq"], None,
+                               "pdb_asis", "none", cx["pdb_id"])
+            (viral_chains if side == "1" else host_chains).append(chain)
+            ids.append(chain)
+        add("P", ids[0], ids[1], kind="benchmark")
+        p_kept += 1
+    log(f"      arm P: {p_kept}/{len(p_complexes)} benchmark complexes")
+
     # --- C: residue-shuffled viral chains from A1-A3 -------------------------
     c_src = [p for p in pairs if p["arm"] in ("A1", "A2", "A3")]
+    # (arm P is excluded: shuffling a benchmark would destroy the positive)
     vmap = {c["chain_id"]: c for c in viral_chains}
     hmap = {c["chain_id"]: c for c in host_chains}
     shuffled = {}
@@ -774,7 +804,9 @@ def main() -> int:
         for p in pairs:
             fh.write("\t".join(str(p[k]) for k in pcols) + "\n")
 
-    screen = [p for p in pairs if p["arm"] != "C"]
+    # Phase 3 folds the benchmarks (P) and shuffled controls (C);
+    # the Phase 4 shards carry the discovery screen only.
+    screen = [p for p in pairs if p["arm"] not in ("C", "P")]
     for s in range(args.shards):
         rows = screen[s::args.shards]
         with (OUT / "shards" / f"pairs_shard_{s:02d}.tsv").open("w") as fh:
@@ -801,7 +833,9 @@ def main() -> int:
         "pairs_total": len(pairs),
         "pairs_dropped_over_cap": dropped,
         "shards": args.shards,
-        "benchmark_arm_P": "not generated - requires a curated PDB complex list",
+        "benchmark_arm_P": (f"{p_kept} verified RCSB complexes"
+                            if p_kept else
+                            "not generated - run scripts/01c_build_arm_p.py"),
     }
     (OUT / "phase1_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 
