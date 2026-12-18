@@ -271,7 +271,7 @@ def cdhit_collapse(records, identity: float, cdhit_bin: str | None):
             word = 5 if identity >= 0.7 else 4
             subprocess.run(
                 [cdhit_bin, "-i", str(fin), "-o", str(fout),
-                 "-c", str(identity), "-n", str(word), "-M", "4000", "-T", "4", "-d", "0"],
+                 "-c", str(identity), "-n", str(word), "-M", "4000", "-T", "2", "-d", "0"],
                 check=True, capture_output=True,
             )
             keep = {n.split()[0] for n, _ in read_fasta(fout.open())}

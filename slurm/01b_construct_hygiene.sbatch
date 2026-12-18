@@ -4,7 +4,7 @@
 #SBATCH --partition=gpu-h200-mig
 #SBATCH --qos=normal
 #SBATCH --gpus=1
-#SBATCH --cpus-per-task=4
+#SBATCH --cpus-per-task=2
 #SBATCH --mem=32G
 #SBATCH --time=01:00:00
 #SBATCH --output=logs/01b_hygiene_%j.out
