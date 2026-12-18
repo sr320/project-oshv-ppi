@@ -357,7 +357,9 @@ def main() -> int:
         "throughput_pairs_per_gpu_h": round(folded / elapsed_h, 1) if elapsed_h else None,
         "pae_shape_mismatch": bad_pae, "sasa_failed": bad_sasa,
         "no_interface": no_if,
-        "clean_extraction": bad_pae == 0 and bad_sasa == 0,
+        # A run with no rows has not demonstrated anything: reporting it as
+        # clean would be a false green light for Phase 4.
+        "clean_extraction": bool(rows) and bad_pae == 0 and bad_sasa == 0,
         "calibration": calib, "depth_stratified_ipsae_null": depth_tbl,
         "seed": args.seed, "recycling_steps": args.recycling,
         "diffusion_samples": args.samples,
@@ -368,6 +370,9 @@ def main() -> int:
                     if k not in ("calibration", "depth_stratified_ipsae_null")}, indent=2))
     for ln in lines:
         log("    " + "\t".join(ln))
+    if not rows:
+        log("\nNOTE: no rows scored (--score-only or nothing folded); "
+            "clean_extraction is false by definition.")
     if bad_pae or bad_sasa:
         log(f"\nWARNING: extraction not clean "
             f"(pae_shape_mismatch={bad_pae}, sasa_failed={bad_sasa}). "
