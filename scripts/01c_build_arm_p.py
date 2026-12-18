@@ -59,24 +59,27 @@ def _lineage(name):
 
 CATEGORIES = {
     # BIR / IAP complexes -- the direct analogue of OsHV-1 ORF42/87/99/106.
-    "bir_caspase": {"queries": [("Pfam PF00653 BIR", _pfam("PF00653"))],
-                    "require": None},
+    "bir_caspase": {"queries": [("Pfam PF00653 BIR", _pfam("PF00653"), "PF00653")],
+                    "require": "one_sided_pfam"},
     # E2 ubiquitin-conjugating enzyme complexes -- analogue of the viral
     # RING-finger E3s in arm A3.
-    "ring_e2": {"queries": [("Pfam PF00179 UBC", _pfam("PF00179"))],
-                "require": None},
+    "ring_e2": {"queries": [("Pfam PF00179 UBC", _pfam("PF00179"), "PF00179")],
+                "require": "one_sided_pfam"},
     # Pattern-recognition / innate-immune receptor folds, matching the host
     # side of arm A1.
     "prr_ligand": {"queries": [
-        ("Pfam PF00059 Lectin_C", _pfam("PF00059")),
-        ("Pfam PF01582 TIR", _pfam("PF01582")),
-        ("Pfam PF00386 C1q", _pfam("PF00386")),
-        ("Pfam PF00147 Fibrinogen_C", _pfam("PF00147")),
-    ], "require": None},
+        ("Pfam PF00059 Lectin_C", _pfam("PF00059"), "PF00059"),
+        ("Pfam PF01582 TIR", _pfam("PF01582"), "PF01582"),
+        ("Pfam PF00386 C1q", _pfam("PF00386"), "PF00386"),
+        ("Pfam PF00147 Fibrinogen_C", _pfam("PF00147"), "PF00147"),
+    ], "require": "one_sided_pfam"},
     # Genuine virus x host complexes: entry touches a viral lineage, and the
     # two entities are verified to be one viral and one non-viral.
-    "viral_host": {"queries": [("taxonomy Viruses", _lineage("Viruses"))],
-                   "require": "cross_kingdom"},
+    "viral_host": {"queries": [
+        ("taxonomy Viruses + Eukaryota",
+         {"type": "group", "logical_operator": "and",
+          "nodes": [_lineage("Viruses"), _lineage("Eukaryota")]}),
+    ], "require": "cross_kingdom"},
 }
 
 
@@ -164,6 +167,8 @@ def fetch_complex(pdb_id, min_aa, max_chain, max_complex):
             return None
         name = ((ent.get("rcsb_polymer_entity", {}) or {}).get("pdbx_description")
                 or f"entity{eid}")
+        pfams = {a.get("annotation_id") for a in (ent.get("rcsb_polymer_entity_annotation") or [])
+                 if (a.get("type") or "").lower() == "pfam"}
         srcs = ent.get("rcsb_entity_source_organism") or []
         organism = (srcs[0].get("ncbi_scientific_name") if srcs else "") or ""
         lineage = []
@@ -173,7 +178,8 @@ def fetch_complex(pdb_id, min_aa, max_chain, max_complex):
         if not (min_aa <= len(seq) <= max_chain):
             return None
         chains.append({"entity_id": eid, "name": name, "seq": seq,
-                       "organism": organism, "is_viral": is_viral})
+                       "organism": organism, "is_viral": is_viral,
+                       "pfam": sorted(x for x in pfams if x)})
     if len(chains) != 2:
         return None
     if chains[0]["seq"] + chains[1]["seq"] == "" :
@@ -203,7 +209,9 @@ def main() -> int:
     for cat, spec in CATEGORIES.items():
         got = 0
         print(f"[{cat}] target {per_cat}")
-        for qtext, node in spec["queries"]:
+        for qspec in spec["queries"]:
+            qtext, node = qspec[0], qspec[1]
+            qpfam = qspec[2] if len(qspec) > 2 else None
             if got >= per_cat:
                 break
             ids = search_entries(node, rows=args.rows)
@@ -215,6 +223,13 @@ def main() -> int:
                 rec = fetch_complex(pid, args.min_aa, args.max_chain, args.max_complex)
                 if not rec:
                     continue
+                if spec["require"] == "one_sided_pfam" and qpfam:
+                    carriers = sum(1 for c in rec["chains"] if qpfam in c["pfam"])
+                    if carriers != 1:
+                        # both subunits share the fold (e.g. snake-venom
+                        # lectin alpha/beta): a homotypic pair, not
+                        # receptor x ligand
+                        continue
                 if spec["require"] == "cross_kingdom":
                     vir = [c["is_viral"] for c in rec["chains"]]
                     if sorted(vir) != [False, True]:
@@ -243,7 +258,9 @@ def main() -> int:
                     "two_protein_entities": True, "max_pairwise_identity": 0.9,
                     "antibody_binders_excluded": True,
                     "redepositions_collapsed": True,
-                    "query_mode": "structured Pfam / taxonomy, not full-text"},
+                    "query_mode": "structured Pfam / taxonomy, not full-text",
+                    "one_sided_pfam": "exactly one entity carries the query Pfam",
+                    "viral_host_partner": "eukaryotic, verified per entity"},
         "n": len(kept),
         "by_category": {c: sum(1 for k in kept if k["category"] == c)
                         for c in CATEGORIES},
