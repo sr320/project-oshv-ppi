@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Build arm P: positive structural benchmarks for Phase 3 calibration.
+
+PLAN.md sizes arm P at ~35 PDB viral-host, BIR-caspase, RING-E2 and
+PRR-ligand complexes. Rather than hard-coding accessions from memory, this
+DISCOVERS candidates through the RCSB search API and then VERIFIES each one
+against the data API, keeping only entries that really are two-protein
+hetero-complexes within the campaign's length budget. Every retained entry
+carries the query that found it, so the set is auditable.
+
+Writes results/phase1_constructs/arm_p_benchmarks.json, which
+scripts/01_construct_hygiene.py folds into the main manifests as arm P.
+
+Needs outbound access to rcsb.org (available on the Tillicum login node).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+OUT = REPO / "results" / "phase1_constructs"
+
+SEARCH = "https://search.rcsb.org/rcsbsearch/v2/query"
+DATA = "https://data.rcsb.org/rest/v1/core"
+UA = "project-oshv-ppi/1.0"
+
+# category -> full-text queries. Several per category, deduplicated, so the
+# set does not hinge on one phrasing.
+CATEGORIES = {
+    "bir_caspase": [
+        "inhibitor of apoptosis BIR domain caspase complex",
+        "XIAP BIR domain caspase peptide complex",
+        "survivin BIR domain complex",
+    ],
+    "ring_e2": [
+        "RING domain E2 ubiquitin conjugating enzyme complex",
+        "RING finger ubiquitin ligase UBE2 complex",
+        "cullin RING ligase E2 complex",
+    ],
+    "prr_ligand": [
+        "Toll-like receptor ectodomain ligand complex",
+        "C-type lectin carbohydrate recognition domain ligand complex",
+        "peptidoglycan recognition protein complex",
+        "integrin ectodomain ligand complex",
+    ],
+    "viral_host": [
+        "viral glycoprotein host receptor complex",
+        "virus immune evasion protein host complex",
+        "herpesvirus protein host receptor complex",
+        "viral protein bound to host innate immune receptor",
+    ],
+}
+
+
+def post(url, payload, retries=4):
+    body = json.dumps(payload).encode()
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(
+                url, data=body,
+                headers={"Content-Type": "application/json", "User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=60) as fh:
+                return json.load(fh)
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            if attempt == retries - 1:
+                print(f"    search failed: {exc}", file=sys.stderr)
+                return {}
+            time.sleep(2 * (attempt + 1))
+    return {}
+
+
+def get(url, retries=4):
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=60) as fh:
+                return json.load(fh)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return {}
+            if attempt == retries - 1:
+                return {}
+            time.sleep(2 * (attempt + 1))
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+            if attempt == retries - 1:
+                return {}
+            time.sleep(2 * (attempt + 1))
+    return {}
+
+
+def search_entries(text, rows=25):
+    """Entries with exactly two distinct protein entities, experimental only."""
+    q = {
+        "query": {"type": "group", "logical_operator": "and", "nodes": [
+            {"type": "terminal", "service": "full_text",
+             "parameters": {"value": text}},
+            {"type": "terminal", "service": "text", "parameters": {
+                "attribute": "rcsb_entry_info.polymer_entity_count_protein",
+                "operator": "equals", "value": 2}},
+            {"type": "terminal", "service": "text", "parameters": {
+                "attribute": "rcsb_entry_info.selected_polymer_entity_types",
+                "operator": "exact_match", "value": "Protein (only)"}},
+        ]},
+        "return_type": "entry",
+        "request_options": {"paginate": {"start": 0, "rows": rows},
+                            "results_content_type": ["experimental"]},
+    }
+    return [h["identifier"] for h in post(SEARCH, q).get("result_set", [])]
+
+
+def identity(a, b):
+    """Cheap identity proxy on equal-length prefix, to reject homodimers."""
+    n = min(len(a), len(b))
+    if n == 0:
+        return 0.0
+    same = sum(1 for i in range(n) if a[i] == b[i])
+    return same / n
+
+
+def fetch_complex(pdb_id, min_aa, max_chain, max_complex):
+    entry = get(f"{DATA}/entry/{pdb_id}")
+    if not entry:
+        return None
+    eids = entry.get("rcsb_entry_container_identifiers", {}).get("polymer_entity_ids", [])
+    if len(eids) != 2:
+        return None
+    title = (entry.get("struct", {}) or {}).get("title", "")
+    chains = []
+    for eid in eids:
+        ent = get(f"{DATA}/polymer_entity/{pdb_id}/{eid}")
+        if not ent:
+            return None
+        poly = ent.get("entity_poly", {}) or {}
+        seq = (poly.get("pdbx_seq_one_letter_code_can") or "").replace("\n", "").upper()
+        seq = re.sub(r"[^A-Z]", "", seq)
+        if poly.get("rcsb_entity_polymer_type") not in (None, "Protein"):
+            return None
+        name = ((ent.get("rcsb_polymer_entity", {}) or {}).get("pdbx_description")
+                or f"entity{eid}")
+        if not (min_aa <= len(seq) <= max_chain):
+            return None
+        chains.append({"entity_id": eid, "name": name, "seq": seq})
+    if len(chains) != 2:
+        return None
+    if chains[0]["seq"] + chains[1]["seq"] == "" :
+        return None
+    if len(chains[0]["seq"]) + len(chains[1]["seq"]) > max_complex:
+        return None
+    if identity(chains[0]["seq"], chains[1]["seq"]) > 0.9:
+        return None            # effectively a homodimer
+    return {"pdb_id": pdb_id, "title": title, "chains": chains}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--target", type=int, default=35)
+    ap.add_argument("--min-aa", type=int, default=50)
+    ap.add_argument("--max-chain", type=int, default=1200)
+    ap.add_argument("--max-complex", type=int, default=1500)
+    ap.add_argument("--rows", type=int, default=25)
+    args = ap.parse_args()
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    per_cat = max(1, args.target // len(CATEGORIES))
+
+    kept, seen = [], set()
+    for cat, queries in CATEGORIES.items():
+        got = 0
+        print(f"[{cat}] target {per_cat}")
+        for qtext in queries:
+            if got >= per_cat:
+                break
+            ids = search_entries(qtext, rows=args.rows)
+            print(f"    query {qtext!r}: {len(ids)} entries")
+            for pid in ids:
+                if got >= per_cat or pid in seen:
+                    continue
+                seen.add(pid)
+                rec = fetch_complex(pid, args.min_aa, args.max_chain, args.max_complex)
+                if not rec:
+                    continue
+                rec["category"] = cat
+                rec["found_by"] = qtext
+                kept.append(rec)
+                got += 1
+                print(f"      + {pid}  {rec['chains'][0]['name'][:34]!r} x "
+                      f"{rec['chains'][1]['name'][:34]!r}  "
+                      f"{len(rec['chains'][0]['seq'])}+{len(rec['chains'][1]['seq'])} aa")
+        if got < per_cat:
+            print(f"    WARNING: {cat} yielded {got}/{per_cat}")
+
+    out = OUT / "arm_p_benchmarks.json"
+    out.write_text(json.dumps({
+        "generated_by": "scripts/01c_build_arm_p.py",
+        "source": "RCSB search + data API (every entry verified, none recalled)",
+        "filters": {"min_aa": args.min_aa, "max_chain": args.max_chain,
+                    "max_complex": args.max_complex,
+                    "two_protein_entities": True, "max_pairwise_identity": 0.9},
+        "n": len(kept),
+        "by_category": {c: sum(1 for k in kept if k["category"] == c)
+                        for c in CATEGORIES},
+        "complexes": kept,
+    }, indent=2) + "\n")
+    print(f"\nwrote {out} with {len(kept)} verified complexes")
+    for c in CATEGORIES:
+        print(f"  {c}: {sum(1 for k in kept if k['category'] == c)}")
+    return 0 if kept else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
