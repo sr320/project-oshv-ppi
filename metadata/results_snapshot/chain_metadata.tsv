@@ -119,6 +119,37 @@ ASK05551.1|R1:w2	oshv1	R1	372	None	0	heuristic	none	window	ASK05551.1
 ASK05579.1|R1	oshv1	R1	180	None	0	heuristic	none	none	ASK05579.1
 ASK05647.1|R1	oshv1	R1	215	None	0	heuristic	none	none	ASK05647.1
 ASK05580.1|R1	oshv1	R1	487	28	0	heuristic	sp_trim	none	ASK05580.1
+1NW9_1|P	pdb_benchmark	P	98		0	na	pdb_asis	none	1NW9
+2POP_1|P	pdb_benchmark	P	353		0	na	pdb_asis	none	2POP
+2RAX_1|P	pdb_benchmark	P	123		0	na	pdb_asis	none	2RAX
+3M0A_1|P	pdb_benchmark	P	66		0	na	pdb_asis	none	3M0A
+6W7O_1|P	pdb_benchmark	P	277		0	na	pdb_asis	none	6W7O
+8AZA_1|P	pdb_benchmark	P	87		0	na	pdb_asis	none	8AZA
+1G73_1|P	pdb_benchmark	P	162		0	na	pdb_asis	none	1G73
+1C4Z_1|P	pdb_benchmark	P	358		0	na	pdb_asis	none	1C4Z
+1KPS_1|P	pdb_benchmark	P	159		0	na	pdb_asis	none	1KPS
+1Y8X_1|P	pdb_benchmark	P	160		0	na	pdb_asis	none	1Y8X
+2BF8_1|P	pdb_benchmark	P	159		0	na	pdb_asis	none	2BF8
+2EKE_1|P	pdb_benchmark	P	157		0	na	pdb_asis	none	2EKE
+2GRN_1|P	pdb_benchmark	P	161		0	na	pdb_asis	none	2GRN
+2PX9_1|P	pdb_benchmark	P	217		0	na	pdb_asis	none	2PX9
+2VRR_1|P	pdb_benchmark	P	158		0	na	pdb_asis	none	2VRR
+1HYR_1|P	pdb_benchmark	P	137		0	na	pdb_asis	none	1HYR
+1KCG_1|P	pdb_benchmark	P	124		0	na	pdb_asis	none	1KCG
+1TDQ_1|P	pdb_benchmark	P	283		0	na	pdb_asis	none	1TDQ
+2B6B_1|P	pdb_benchmark	P	394		0	na	pdb_asis	none	2B6B
+3FF7_1|P	pdb_benchmark	P	100		0	na	pdb_asis	none	3FF7
+3J82_1|P	pdb_benchmark	P	131		0	na	pdb_asis	none	3J82
+3L9J_1|P	pdb_benchmark	P	134		0	na	pdb_asis	none	3L9J
+4PDC_1|P	pdb_benchmark	P	123		0	na	pdb_asis	none	4PDC
+10KX_1|P	pdb_benchmark	P	373		0	na	pdb_asis	none	10KX
+11RN_1|P	pdb_benchmark	P	637		0	na	pdb_asis	none	11RN
+12PG_1|P	pdb_benchmark	P	323		0	na	pdb_asis	none	12PG
+13CM_1|P	pdb_benchmark	P	952		0	na	pdb_asis	none	13CM
+13ES_1|P	pdb_benchmark	P	952		0	na	pdb_asis	none	13ES
+1AK4_1|P	pdb_benchmark	P	165		0	na	pdb_asis	none	1AK4
+1BUI_1|P	pdb_benchmark	P	250		0	na	pdb_asis	none	1BUI
+1I4E_1|P	pdb_benchmark	P	299		0	na	pdb_asis	none	1I4E
 ASK05592.1|A1|shuf	oshv1	C	641	19	1	heuristic	shuffled	none	ASK05592.1
 ASK05644.1|A3|shuf	oshv1	C	222	None	0	heuristic	shuffled	none	ASK05644.1
 ASK05626.1|A1|shuf	oshv1	C	136	None	7	heuristic	shuffled	none	ASK05626.1
@@ -802,3 +833,34 @@ XP_019918800.1|R1	cgigas	R1	650	None	0	heuristic	none	none	XP_019918800.1
 XP_065935210.1|R1	cgigas	R1	817	None	0	heuristic	none	none	XP_065935210.1
 XP_034325875.2|R1	cgigas	R1	466	None	0	heuristic	none	none	XP_034325875.2
 XP_034302696.2|R1	cgigas	R1	172	None	0	heuristic	none	none	XP_034302696.2
+1NW9_2|P	pdb_benchmark	P	277		0	na	pdb_asis	none	1NW9
+2POP_2|P	pdb_benchmark	P	95		0	na	pdb_asis	none	2POP
+2RAX_2|P	pdb_benchmark	P	68		0	na	pdb_asis	none	2RAX
+3M0A_2|P	pdb_benchmark	P	75		0	na	pdb_asis	none	3M0A
+6W7O_2|P	pdb_benchmark	P	99		0	na	pdb_asis	none	6W7O
+8AZA_2|P	pdb_benchmark	P	317		0	na	pdb_asis	none	8AZA
+1G73_2|P	pdb_benchmark	P	121		0	na	pdb_asis	none	1G73
+1C4Z_2|P	pdb_benchmark	P	154		0	na	pdb_asis	none	1C4Z
+1KPS_2|P	pdb_benchmark	P	171		0	na	pdb_asis	none	1KPS
+1Y8X_2|P	pdb_benchmark	P	98		0	na	pdb_asis	none	1Y8X
+2BF8_2|P	pdb_benchmark	P	77		0	na	pdb_asis	none	2BF8
+2EKE_2|P	pdb_benchmark	P	106		0	na	pdb_asis	none	2EKE
+2GRN_2|P	pdb_benchmark	P	170		0	na	pdb_asis	none	2GRN
+2PX9_2|P	pdb_benchmark	P	158		0	na	pdb_asis	none	2PX9
+2VRR_2|P	pdb_benchmark	P	79		0	na	pdb_asis	none	2VRR
+1HYR_2|P	pdb_benchmark	P	275		0	na	pdb_asis	none	1HYR
+1KCG_2|P	pdb_benchmark	P	178		0	na	pdb_asis	none	1KCG
+1TDQ_2|P	pdb_benchmark	P	130		0	na	pdb_asis	none	1TDQ
+2B6B_2|P	pdb_benchmark	P	175		0	na	pdb_asis	none	2B6B
+3FF7_2|P	pdb_benchmark	P	112		0	na	pdb_asis	none	3FF7
+3J82_2|P	pdb_benchmark	P	374		0	na	pdb_asis	none	3J82
+3L9J_2|P	pdb_benchmark	P	149		0	na	pdb_asis	none	3L9J
+4PDC_2|P	pdb_benchmark	P	150		0	na	pdb_asis	none	4PDC
+10KX_2|P	pdb_benchmark	P	726		0	na	pdb_asis	none	10KX
+11RN_2|P	pdb_benchmark	P	62		0	na	pdb_asis	none	11RN
+12PG_2|P	pdb_benchmark	P	123		0	na	pdb_asis	none	12PG
+13CM_2|P	pdb_benchmark	P	62		0	na	pdb_asis	none	13CM
+13ES_2|P	pdb_benchmark	P	488		0	na	pdb_asis	none	13ES
+1AK4_2|P	pdb_benchmark	P	145		0	na	pdb_asis	none	1AK4
+1BUI_2|P	pdb_benchmark	P	128		0	na	pdb_asis	none	1BUI
+1I4E_2|P	pdb_benchmark	P	258		0	na	pdb_asis	none	1I4E

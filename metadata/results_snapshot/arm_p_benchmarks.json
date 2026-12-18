@@ -1,0 +1,878 @@
+{
+  "generated_by": "scripts/01c_build_arm_p.py",
+  "source": "RCSB search + data API (every entry verified, none recalled)",
+  "filters": {
+    "min_aa": 50,
+    "max_chain": 1200,
+    "max_complex": 1500,
+    "two_protein_entities": true,
+    "max_pairwise_identity": 0.9,
+    "antibody_binders_excluded": true,
+    "redepositions_collapsed": true,
+    "query_mode": "structured Pfam / taxonomy, not full-text",
+    "one_sided_pfam": "exactly one entity carries the query Pfam",
+    "viral_host_partner": "eukaryotic, verified per entity"
+  },
+  "n": 31,
+  "by_category": {
+    "bir_caspase": 7,
+    "ring_e2": 8,
+    "prr_ligand": 8,
+    "viral_host": 8
+  },
+  "complexes": [
+    {
+      "pdb_id": "1NW9",
+      "title": "STRUCTURE OF CASPASE-9 IN AN INHIBITORY COMPLEX WITH XIAP-BIR3",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Baculoviral IAP repeat-containing protein 4",
+          "seq": "STNLPRNPSMADYEARIFTFGTWIYSVNKEQLARAGFYALGEGDKVKCFHCGGGLTDWKPSEDPWEQHAKWYPGCKYLLEQKGQEYINNIHLTHSLEE",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00653"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "caspase 9, apoptosis-related cysteine protease",
+          "seq": "GALESLRGNADLAYILSMEPCGHCLIINNVNFCRESGLRTRTGSNIDCEKLRRRFSSLHFMVEVKGDLTAKKMVLALLELARQDHGALDCCVVVILSHGCQASHLQFPGAVYGTDGCPVSVEKIVNIFNGTSCPSLGGKPKLFFIQACGGEQKDHGFEVASTSPEDESPGSNPEPDATPFQEGLRTFDQLDAISSLPTPSDIFVSYSTFPGFVSWRDPKSGSWYVETLDDIFEQWAHSEDLQSLLLRVANAVSVKGIYKQMPGCFNFLRKKLFFKTS",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00656"
+          ]
+        }
+      ],
+      "category": "bir_caspase",
+      "found_by": "Pfam PF00653 BIR"
+    },
+    {
+      "pdb_id": "2POP",
+      "title": "The Crystal Structure of TAB1 and BIR1 complex",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Mitogen-activated protein kinase kinase kinase 7-interacting protein 1",
+          "seq": "GSMAAQRRSLLQSEQQPSWTDDLPLCHLSGVGSASNRSYSADGKGTESHPPEDSWLKFRSENNCFLYGVFNGYDGNRVTNFVAQRLSAELLLGQLNAEHAEADVRRVLLQAFDVVERSFLESIDDALAEKASLQLERLKTLEREISGGAMAVVAVLLNNKLYVANVGTNRALLCKSTVDGLQVTQLNVDHTTENEDELFRLSQLGLDAGKIKQVGIICGQESTRRIGDYKVKYGYTDIDLLSAAKSKPIIAEPEIHGAQPLDGVTGFLVLMSEGLYKALEAAHGPGQANQEIAAMIDTEFAKQTSLDAVAQAVVDRVKRIHSDTFASGGERARFCPRHEDMTLLVRNFGYPLG",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00481"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Baculoviral IAP repeat-containing protein 4",
+          "seq": "GSHMKTCVPADINKEEEFVEEFNRLKTFANFPSGSPVSASTLARAGFLYTGEGDTVRCFSCHAAVDRWQYGDSAVGRHRKVSPNCRFINGFYLEN",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00653"
+          ]
+        }
+      ],
+      "category": "bir_caspase",
+      "found_by": "Pfam PF00653 BIR"
+    },
+    {
+      "pdb_id": "2RAX",
+      "title": "Crystal structure of Borealin (20-78) bound to Survivin (1-120)",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Baculoviral IAP repeat-containing protein 5",
+          "seq": "GSHMGAPTLPPAWQPFLKDHRISTFKNWPFLEGCACTPERMAEAGFIHCPTENEPDLAQCFFCFKELEGWEPDDDPIEEHKKHSSGCAFLSVKKQFEELTLGEFLKLDRERAKNKIAKETNNK",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00653"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Borealin",
+          "seq": "MKLASFLKDFDREVEIRIKQIESDRQNLLKEVDNLYNIEILRLPKALREMNWLDYFALGGWSHPQFEK",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF10444"
+          ]
+        }
+      ],
+      "category": "bir_caspase",
+      "found_by": "Pfam PF00653 BIR"
+    },
+    {
+      "pdb_id": "3M0A",
+      "title": "Crystal structure of TRAF2:cIAP2 complex",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "TNF receptor-associated factor 2",
+          "seq": "SELLQRCESLEKKTATFENIVCVLNREVERVAMTAEACSRQHRLDQDKIEALSSKVQQLERSIGLE",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF16673"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Baculoviral IAP repeat-containing protein 3",
+          "seq": "MLSCELYRMSTYSTFPAGVPVSERSLARAGFYYTGVNDKVKCFCCGLMLDNWKRGDSPTEKHKKLYPSCRFVQSL",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00653"
+          ]
+        }
+      ],
+      "category": "bir_caspase",
+      "found_by": "Pfam PF00653 BIR"
+    },
+    {
+      "pdb_id": "6W7O",
+      "title": "Ternary complex structure - BTK cIAP compound 17",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Tyrosine-protein kinase BTK",
+          "seq": "SAPSTAGLGYGSWEIDPKDLTFLKELGTGQFGVVKYGKWRGQYDVAIKMIKEGSMSEDEFIEEAKVMMNLSHEKLVQLYGVCTKQRPIFIITEYMANGCLLNYLREMRHRFQTQQLLEMCKDVCEAMEYLESKQFLHRDLAARNCLVNDQGVVKVSDFGLSRYVLDDEYTSSVGSKFPVRWSPPEVLMYSKFSSKSDIWAFGVLMWEIYSLGKMPYERFTNSETAEHIAQGLRLYRPHLASEKVYTIMYSCWHEKADERPTFKILLSNILDVMDEES",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF07714"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Baculoviral IAP repeat-containing protein 2",
+          "seq": "GSGPGSSISNLSMQTHAARMRTFMYWPSSVPVQPEQLASAGFYYVGRNDDVKCFCCDGGLRCWESGDDPWVEHAKWFPRCEFLIRMKGQEFVDEIQGRY",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00653"
+          ]
+        }
+      ],
+      "category": "bir_caspase",
+      "found_by": "Pfam PF00653 BIR"
+    },
+    {
+      "pdb_id": "8AZA",
+      "title": "Structure of RIP2K dimer bound to the XIAP BIR2 domain",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "E3 ubiquitin-protein ligase XIAP",
+          "seq": "YPRNPAMYSEEARLKSFQNWPDYAHLTPRELASAGLYYTGIGDQVQCFCCGGKLKNWEPCDRAWSEHRRHFPNCFFVLGRNLNIRSE",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00653"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Receptor-interacting serine/threonine-protein kinase 2",
+          "seq": "MNGEAICSALPTIPYHKLADLRYLSRGASGTVSSARHADWRVQVAVKHLHIHTPLLDSERKDVLREAEILHKARFSYILPILGICNEPEFLGIVTEYMPNGSLNELLHRKTEYPDVAWPLRFRILHEIALGVNYLHNMTPPLLHHDLKTQNILLDNEFHVKIADFGLSKWRMMSLSQSRSSKSAPEGGTIIYMPPENYEPGQKSRASIKHDIYSYAVITWEVLSRKQPFEDVTNPLQIMYSVSQGHRPVINEESLPYDIPHRARMISLIESGWAQNPDERPSFLKCLIELEPVLRTFEEITFLEAVIQLKKTKLQSV",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF07714"
+          ]
+        }
+      ],
+      "category": "bir_caspase",
+      "found_by": "Pfam PF00653 BIR"
+    },
+    {
+      "pdb_id": "1G73",
+      "title": "CRYSTAL STRUCTURE OF SMAC BOUND TO XIAP-BIR3 DOMAIN",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "SECOND MITOCHONDRIA-DERIVED ACTIVATOR OF CASPASES",
+          "seq": "AVPIAQKSEPHSLSSEALMRRAVSLVTDSTSTDLSQTTYALIEAITEYTKAVYTLTSLYRQYTSLLGKMNSEEEDEVWQVIIGARAEMTSKHQEYLKLETTWMTAVGLSEMAAEAAYQTGADQASITARNHIQLVKLQVEEVHQLSRKAETKLAEAQIEELR",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF09057"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "INHIBITORS OF APOPTOSIS-LIKE PROTEIN ILP",
+          "seq": "RSESDAVSSDRNFPNSTNLPRNPSMADYEARIFTFGTWIYSVNKEQLARAGFYALGEGDKVKCFHCGGGLTDWKPSEDPWEQHAKWYPGCKYLLEQKGQEYINNIHLTHSLEECLVRTTEK",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00653"
+          ]
+        }
+      ],
+      "category": "bir_caspase",
+      "found_by": "Pfam PF00653 BIR"
+    },
+    {
+      "pdb_id": "1C4Z",
+      "title": "STRUCTURE OF AN E6AP-UBCH7 COMPLEX: INSIGHTS INTO THE UBIQUITINATION PATHWAY",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "UBIQUITIN-PROTEIN LIGASE E3A",
+          "seq": "QLNPYLRLKVRRDHIIDDALVRLEMIAMENPADLKKQLYVEFEGEQGVDEGGVSKEFFQLVVEEIFNPDIGMFTYDESTKLFWFNPSSFETEGQFTLIGIVLGLAIYNNCILDVHFPMVVYRKLMGKKGTFRDLGDSHPVLYQSLKDLLEYEGNVEDDMMITFQISQTDLFGNPMMYDLKENGDKIPITNENRKEFVNLYSDYILNKSVEKQFKAFRRGFHMVTNESPLKYLFRPEEIELLICGSRNLDFQALEETTEYDGGYTRDSVLIREFWEIVHSFTDEQKRLFLQFTTGTDRAPVGGLGKLKMIIAKNGPDTERLPTSHTCFNVLLLPEYSSKEKLKERLLKAITYAKGFGML",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00632"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "UBIQUITIN CONJUGATING ENZYME E2",
+          "seq": "MAASRRLMKELEEIRKCGMKNFRNIQVDEANLLTWQGLIVPDNPPYDKGAFRIEINFPAEYPFKPPKITFKTKIYHPNIDEKGQVCLPVISAENWKPATKTDQVIQSLIALVNDPQPEHPLRADLAEEYSKDRKKFCKNAEEFTKKYGEKRPVD",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00179"
+          ]
+        }
+      ],
+      "category": "ring_e2",
+      "found_by": "Pfam PF00179 UBC"
+    },
+    {
+      "pdb_id": "1KPS",
+      "title": "Structural Basis for E2-mediated SUMO conjugation revealed by a complex between ubiquitin conjugating enzyme Ubc9 and RanGAP1",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Ubiquitin-like protein SUMO-1 conjugating enzyme",
+          "seq": "SMSGIALSRLAQERKAWRKDHPFGFVAVPTKNPDGTMNLMNWECAIPGKKGTPWEGGLFKLRMLFKDDYPSSPPKCKFEPPLFHPNVYPSGTVCLSILEEDKDWRPAITIKQILLGIQELLNEPNIQDPAQAEAYTIYCQNRVEYEKRVRAQAKKFAPS",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00179"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Ran-GTPase activating protein 1",
+          "seq": "SNSGEPAPVLSSPTPTDLSTFLSFPSPEKLLRLGPKVSVLIVQQTDTSDPEKVVSAFLKVASVFRDDASVKTAVLDAIDALMKKAFSCSSFNSNTFLTRLLIHMGLLKSEDKIKAIPSLHGPLMVLNHVVRQDYFPKALAPLLLAFVTKPNGALETCSFARHNLLQTLYNI",
+          "organism": "Mus musculus",
+          "is_viral": false,
+          "pfam": []
+        }
+      ],
+      "category": "ring_e2",
+      "found_by": "Pfam PF00179 UBC"
+    },
+    {
+      "pdb_id": "1Y8X",
+      "title": "Structural basis for recruitment of Ubc12 by an E2-binding domain in NEDD8's E1",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Ubiquitin-conjugating enzyme E2 M",
+          "seq": "GSMASAAQLRIQKDINELNLPKTCDISFSDPDDLLNFKLVICPDEGFYKSGKFVFSFKVGQGYPHDPPKVKCETMVYHPNIDLEGNVCLNILREDWKPVLTINSIIYGLQYLFLEPNPEDPLNKEAAEVLQNNRRLFEQNVQRSMRGGYIGSTYFERCLK",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00179"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Ubiquitin-activating enzyme E1C",
+          "seq": "GSSQLPQNIQFSPSAKLQEVLDYLTNSASLQMKSPAITATLEGKNRTLYMQSVTSIEERTRPNLSKTLKELGLVDGQELAVADVTTPQTVLFKLHFTS",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF08825"
+          ]
+        }
+      ],
+      "category": "ring_e2",
+      "found_by": "Pfam PF00179 UBC"
+    },
+    {
+      "pdb_id": "2BF8",
+      "title": "Crystal structure of SUMO modified ubiquitin conjugating enzyme E2- 25K",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "UBIQUITIN-CONJUGATING ENZYME E2-25 KDA",
+          "seq": "GAMAMANIAVQRIKREFKEVLKSEETSKNQIKVDLVDENFTELRGEIAGPPDTPYEGGRYQLEIKIPETYPFNPPKVRFITKIWHPNISSVTGAICLDILKDQWAAAMTLRTVLLSLQALLAAAEPDDPQDAVVANQYKQNPEMFKQTARLWAHVYAGA",
+          "organism": "Bos taurus",
+          "is_viral": false,
+          "pfam": [
+            "PF00179"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "UBIQUITIN-LIKE PROTEIN SMT3C",
+          "seq": "YIKLKVIGQDSSEIHFKVKMTTHLKKLKESYCQRQGVPMNSLRFLFEGQRIADNHTPKELGMEEEDVIEVYQEQTGG",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF11976"
+          ]
+        }
+      ],
+      "category": "ring_e2",
+      "found_by": "Pfam PF00179 UBC"
+    },
+    {
+      "pdb_id": "2EKE",
+      "title": "Structure of a SUMO-binding-motif mimic bound to Smt3p-Ubc9p: conservation of a noncovalent Ubiquitin-like protein-E2 complex as a platform for selective interactions within a SUMO pathway",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "SUMO-conjugating enzyme UBC9",
+          "seq": "MSSLCLQRLQEERKKWRKDHPFGFYAKPVKKADGSMDLQKWEAGIPGKEGTNWAGGVYPITVEYPNEYPSKPPKVKFPAGFYHPNVYPSGTICLSILNEDQDWRPAITLKQIVLGVQDLLDSPNPNSPAQEPAWRSFSRNKAEYDKKVLLQAKQYSK",
+          "organism": "Saccharomyces cerevisiae",
+          "is_viral": false,
+          "pfam": [
+            "PF00179"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Ubiquitin-like protein SMT3",
+          "seq": "MGSSHHHHHHSQDPLVPRGSEVKPEVKPETHINLKVSDGSSEIFFKIKKTTPLRRLMEAFAKRQGKEMDSLRFLYDGIRIQADQTPEDLDMEDNDIIEAHREQIGG",
+          "organism": "Saccharomyces cerevisiae",
+          "is_viral": false,
+          "pfam": [
+            "PF00240"
+          ]
+        }
+      ],
+      "category": "ring_e2",
+      "found_by": "Pfam PF00179 UBC"
+    },
+    {
+      "pdb_id": "2GRN",
+      "title": "Crystal Structure of human RanGAP1-Ubc9",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Ubiquitin-conjugating enzyme E2 I",
+          "seq": "GSHMSGIALSRLAQERKAWRKDHPFGFVAVPTKNPDGTMNLMNWECAIPGKKGTPWEGGLFKLRMLFKDDYPSSPPKCKFEPPLFHPNVYPSGTVCLSILEEDKDWRPAITIKQILLGIQELLNEPNIQDPAQAEAYTIYCQNRVEYEKRVRAQAKKFAPS",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00179"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Ran GTPase-activating protein 1",
+          "seq": "STGEPAPVLSSPPPADVSTFLAFPSPEKLLRLGPKSSVLIAQQTDTSDPEKVVSAFLKVSSVFKDEATVRMAVQDAVDALMQKAFNSSSFNSNTFLTRLLVHMGLLKSEDKVKAIANLYGPLMALNHMVQQDYFPKALAPLLLAFVTKPNSALESCSFARHSLLQTLYKV",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": []
+        }
+      ],
+      "category": "ring_e2",
+      "found_by": "Pfam PF00179 UBC"
+    },
+    {
+      "pdb_id": "2PX9",
+      "title": "The intrinsic affinity between E2 and the Cys domain of E1 in Ubiquitin-like modifications",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "SUMO-activating enzyme subunit 2",
+          "seq": "TQRTFPGCTIRNTPSEPIHCIVWAKYLFNQLFGEEDADQEVSPDRADPEAAWEPTEAEARARASNEDGDIKRISTKEWAKSTGYDPVKLFTKLFKDDIRYLLTMDKLWRKRKPPVPLDWAEVQSQGEETNASDQQNEPQLGLKDQQVLDVKSYARLFSKSIETLRVHLAEKGDGAELIWDKDDPSAMDFVTSAANLRMHIFSMNMKSRFDIKSMAGN",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00899"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "SUMO-conjugating enzyme UBC9",
+          "seq": "MSGIALSRLAQERKAWRKDHPFGFVAVPTKNPDGTMNLMNWECAIPGKKGTPWEGGLFKLRMLFKDDYPSSPPKCKFEPPLFHPNVYPSGTVCLSILEEDKDWRPAITIKQILLGIQELLNEPNIQDPAQAEAYTIYCQNRVEYEKRVRAQAKKFAPS",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00179"
+          ]
+        }
+      ],
+      "category": "ring_e2",
+      "found_by": "Pfam PF00179 UBC"
+    },
+    {
+      "pdb_id": "2VRR",
+      "title": "Structure of SUMO modified Ubc9",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "SUMO-CONJUGATING ENZYME UBC9",
+          "seq": "MSGIALSRLAQERKAWRKDHPFGFVAVPTKNPDGTMNLMNWECAIPGKKGTPWEGGLFKLRMLFKDDYPSSPPKCKFEPPLFHPNVYPSGTVCLSILEEDKDWRPAITIKQILLGIQELLNEPNIQDPAQAEAYTIYCQNRVEYEKRVRAQAKKFAPS",
+          "organism": "Mus musculus",
+          "is_viral": false,
+          "pfam": [
+            "PF00179"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "SMALL UBIQUITIN-RELATED MODIFIER 1",
+          "seq": "MEYIKLKVIGQDSSEIHFKVKMTTHLKKLKESYCQRQGVPMNSLRFLFEGQRIADNHTPKELGMEEEDVIEVYQEQTGG",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF11976"
+          ]
+        }
+      ],
+      "category": "ring_e2",
+      "found_by": "Pfam PF00179 UBC"
+    },
+    {
+      "pdb_id": "1HYR",
+      "title": "CRYSTAL STRUCTURE OF HUMAN MICA IN COMPLEX WITH NATURAL KILLER CELL RECEPTOR NKG2D",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "NKG2-D TYPE II INTEGRAL MEMBRANE PROTEIN",
+          "seq": "NSLFNQEVQIPLTESYCGPCPKNWICYKNNCYQFFDESKNWYESQASCMSQNASLLKVYSKEDQDLLKLVKSYHWMGLVHIPTNGSWQWEDGSILSPNLLTIIEMQKGDCALYASSFKGYIENCSTPNTYICMQRTV",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00059"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "MHC CLASS I CHAIN-RELATED PROTEIN A",
+          "seq": "MEPHSLRYNLTVLSWDGSVQSGFLTEVHLDGQPFLRCDRQKCRAKPQGQWAEDVLGNKTWDRETRDLTGNGKDLRMTLAHIKDQKEGLHSLQEIRVCEIHEDNSTRSSQHFYYDGELFLSQNLETKEWTMPQSSRAQTLAMNVRNFLKEDAMKTKTHYHAMHADCLQELRRYLKSGVVLRRTVPPMVNVTRSEASEGNITVTCRASGFYPWNITLSWRQDGVSLSHDTQQWGDVLPDGNGTYQTWVATRICQGEEQRFTCYMEHSGNHSTHPVPS",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00129",
+            "PF07654"
+          ]
+        }
+      ],
+      "category": "prr_ligand",
+      "found_by": "Pfam PF00059 Lectin_C"
+    },
+    {
+      "pdb_id": "1KCG",
+      "title": "NKG2D in complex with ULBP3",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "NKG2-D type II integral membrane protein",
+          "seq": "ESYCGPCPKNWICYKNNCYQFFDESKNWYESQASCMSQNASLLKVYSKEDQDLLKLVKSYHWMGLVHIPTNGSWQWEDGSILSPNLLTIIEMQKGDCALYASSFKGYIENCSTPNTYICMQRTV",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00059"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "UL16-binding protein 3",
+          "seq": "DAHSLWYNFTIIHLPRHGQQWCEVQSQVDQKNFLSYDCGSDKVLSMGHLEEQLYATDAWGKQLEMLREVGQRLRLELADTELEDFTPSGPLTLQVRMSCECEADGYIRGSWQFSFDGRKFLLFDSNNRKWTVVHAGARRMKEKWEKDSGLTTFFKMVSMRDCKSWLRDFLMHRKKRLE",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00129"
+          ]
+        }
+      ],
+      "category": "prr_ligand",
+      "found_by": "Pfam PF00059 Lectin_C"
+    },
+    {
+      "pdb_id": "1TDQ",
+      "title": "Structural basis for the interactions between tenascins and the C-type lectin domains from lecticans: evidence for a cross-linking role for tenascins",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Tenascin-R",
+          "seq": "GSPGISGGGGGIPVIDGPTQILVRDVSDTVAFVEWTPPRAKVDFILLKYGLVGGEGGKTTFRLQPPLSQYSVQALRPGSRYEVSISAVRGTNESDASSTQFTTEIDAPKNLRVGSRTATSLDLEWDNSEAEAQEYKVVYSTLAGEQYHEVLVPKGIGPTTKTTLTDLVPGTEYGVGISAVMNSKQSIPATMNARTELDSPRDLMVTASSETSISLIWTKASGPIDHYRITFTPSSGISSEVTVPRDRTSYTLTDLEPGAEYIISITAERGRQQSLESTVDAFT",
+          "organism": "Rattus norvegicus",
+          "is_viral": false,
+          "pfam": [
+            "PF00041"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Aggrecan core protein",
+          "seq": "RADQEQCEEGWTKFQGHCYRHFPDRETWVDAERRCREQQSHLSSIVTPEEQEFVNKNAQDYQWIGLNDRTIEGDFRWSDGHSLQFEKWRPNQPDNFFATGEDCVVMIWHERGEWNDVPCNYQLPFTCKKG",
+          "organism": "Rattus norvegicus",
+          "is_viral": false,
+          "pfam": [
+            "PF00059"
+          ]
+        }
+      ],
+      "category": "prr_ligand",
+      "found_by": "Pfam PF00059 Lectin_C"
+    },
+    {
+      "pdb_id": "2B6B",
+      "title": "Cryo EM structure of Dengue complexed with CRD of DC-SIGN",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "envelope glycoprotein",
+          "seq": "MRCIGISNRDFVEGVSGGSWVDIVLEHGSCVTTMAKNKPTLDFELIKTEAKQPATLRKYCIEAKLTNTTTESRCPTQGEPTLNEEQDKRFVCKHSMVDRGWGNGCGLFGKGGIVTCAMFTCKKNMEGKIVQPENLEYTVVITPHSGEEHAVGNDTGKHGKEVKITPQSSITEAELTGYGTVTMECSPRTGLDFNEMVLLQMKDKAWLVHRQWFLDLPLPWLPGADTQGSNWIQKETLVTFKNPHAKKQDVVVLGSQEGAMHTALTGATEIQMSSGNLLFTGHLKCRLRMDKLQLKGMSYSMCTGKFKVVKEIAETQHGTIVIRVQYEGDGSPCKIPFEIMDLEKRHVLGRLITVNPIVTEKDSPVNIEAEPPFGDSYIIIGVEPGQLKLNWFKK",
+          "organism": "Dengue virus",
+          "is_viral": true,
+          "pfam": []
+        },
+        {
+          "entity_id": "2",
+          "name": "CD209 antigen",
+          "seq": "MGSSHHHHHHSSGLVPRGSHMRLCHPCPWEWTFFQGNCYFMSNSQRNWHDSITACKEVGAQLVVIKSAEEQNFLQLQSSRSNRFTWMGLSDLNQEGTWQWVDGSPLLPSFKQYWNRGEPNNVGEEDCAEFSGNGWNDDKCNLAKFWICKKSAASCSRDEEQFLSPAPATPNPPPA",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00059"
+          ]
+        }
+      ],
+      "category": "prr_ligand",
+      "found_by": "Pfam PF00059 Lectin_C"
+    },
+    {
+      "pdb_id": "3FF7",
+      "title": "Structure of NK cell receptor KLRG1 bound to E-cadherin",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Epithelial cadherin",
+          "seq": "MDWVIPPISLPENEKGPFPKNLVQIKSNKDKEGKVFYSITGQGADTPPVGVFIIERETGWLKVTEPLDRERIATYTLFSHAVSSNGNAVEDPMEILITVT",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00028"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Killer cell lectin-like receptor subfamily G member 1",
+          "seq": "CPDRWMKYGNHCYYFSVEEKDWNSSLEFCLARDSHLLVITDNQEMSLLQVFLSEAFSWIGLRNNSGWRWEDGSPLNFSRISSNSFVQTCGAINKNGLQASSCEVPLHWVCKK",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00059"
+          ]
+        }
+      ],
+      "category": "prr_ligand",
+      "found_by": "Pfam PF00059 Lectin_C"
+    },
+    {
+      "pdb_id": "3J82",
+      "title": "Electron cryo-microscopy of DNGR-1 in complex with F-actin",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "C-type lectin domain family 9 member A",
+          "seq": "CSPCPHNWIQNGKSCYYVFERWEMWNISKKSCLKEGASLFQIDSKEEMEFISSIGKLKGGNKYWVGVFQDGISGSWFWEDGSSPLSDLLPAERQRSAGQICGYLKDSTLISDKCDSWKYFICEKKAFGSCI",
+          "organism": "Mus musculus",
+          "is_viral": false,
+          "pfam": [
+            "PF00059"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Actin, cytoplasmic 1",
+          "seq": "DDDIAALVVDNGSGMCKAGFAGDDAPRAVFPSIVGRPRHQGVMVGMGQKDSYVGDEAQSKRGILTLKYPIEHGIVTNWDDMEKIWHHTFYNELRVAPEEHPVLLTEAPLNPKANREKMTQIMFETFNTPAMYVAIQAVLSLYASGRTTGIVMDSGDGVTHTVPIYEGYALPHAILRLDLAGRDLTDYLMKILTERGYSFTTTAEREIVRDIKEKLCYVALDFEQEMATAASSSSLEKSYELPDGQVITIGNERFRCPEALFQPSFLGMESCGIHETTFNSIMKCDVDIRKDLYANTVLSGGTTMYPGIADRMQKEITALAPSTMKIKIIAPPERKYSVWIGGSILASLSTFQQMWISKQEYDESGPSIVHRKCF",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00022"
+          ]
+        }
+      ],
+      "category": "prr_ligand",
+      "found_by": "Pfam PF00059 Lectin_C"
+    },
+    {
+      "pdb_id": "3L9J",
+      "title": "Selection of a novel highly specific TNFalpha antagonist: Insight from the crystal structure of the antagonist-TNFalpha complex",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "TNFalpha",
+          "seq": "LQTVCLKGTKHMKCFLAFTQTKTFHEASEDCISRGGTLSTPQTGSENDALYEYLRQSVGNEAEIWLGLNKRWSRYFWVDMTGTRIAYKNWEHSSDAQPDPSNWENCAVLSGAANGKWFGKRCRDQLPYICQFGI",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00059"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Tumor necrosis factor, soluble form",
+          "seq": "SDKPVAHVVANPQAEGQLQWLNRRANALLANGVELRDNQLVVPSEGLYLIYSQVLFKGQGCPSTHVLLTHTISRIAVSYQTKVNLLSAIKSPCQRETPEGAEAKPWYEPIYLGGVFQLEKGDRLSAEINRPDYLDFAESGQVYFGIIAL",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00229"
+          ]
+        }
+      ],
+      "category": "prr_ligand",
+      "found_by": "Pfam PF00059 Lectin_C"
+    },
+    {
+      "pdb_id": "4PDC",
+      "title": "Crystal structure of Cowpox virus CPXV018 (OMCP) bound to human NKG2D",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "NKG2-D type II integral membrane protein",
+          "seq": "ESYCGPCPKNWICYKNNCYQFFDESKNWYESQASCMSQNASLLKVYSKEDQDLLKLVKSYHWMGLVHIPTNGSWQWEDGSILSPNLLTIIEMQKGDCALYASSFKGYIENCSTPNTYICMQRT",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00059"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "CPXV018 protein",
+          "seq": "GHKLAFNFNLEINGSDTHSTVDVDLDDSQIITFDGKDIRPTIPFMIGDEIFLPFYKNVFSEFFSLFRRVPTSTPYEDLTYFYECDYTDNKSTFDQDYLYNGEEYTVKTQEATNKNMWLTTSEFRLKKWFDGEDCIMHLRSLVRKMEDSKR",
+          "organism": "Cowpox virus",
+          "is_viral": true,
+          "pfam": []
+        }
+      ],
+      "category": "prr_ligand",
+      "found_by": "Pfam PF00059 Lectin_C"
+    },
+    {
+      "pdb_id": "10KX",
+      "title": "A DNA-binding protein structure with a cofactor protein",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "DNA dC->dU-editing enzyme APOBEC-3B",
+          "seq": "NPMERMDRDTFYDNFENEPILSGRSYTWLCYEVKIKRGRSNLLWDTGVFRGQVYAKPQYHAEMCFLSWFCGNQLPADKCFQITWFVSWTPCPDCVAKLAEFLSEHPNVTLTISAARLYYYWERDYRRALCRLSQAGARVTIMDYEEFAYCWENFVDNEGQQFMPWYKFDENYAFLHRTLKEILRYLMDPDTFTFNFNNDPLVLRRRQTYLCYEVERLDNGTWVAMDQHMGFLCNEAKNKHCGFYGRHAELRFLDLVPSLQLDPAQIYRVTWFISWSPCFSWGCAGEVRAFLQENTHVRLRIYAARIYDYDPLYKEALQMLRDAGAQVSIMTYDEFEYCWDTFVYRQGCPFQPWDGLEEHSQALSGRLRAILQN",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": []
+        },
+        {
+          "entity_id": "2",
+          "name": "Ribonucleoside-diphosphate reductase large subunit",
+          "seq": "SHVEHELLSKLIDELKVKANSDPEADVLAGRLLHELKAESVTHTVAEYLEVFSDKFYDEEFFQMHRDELETRVSAFAQSPAYERIVSSGYLSALRYYDTYLYVGRSGKQESVQHFYMRLAGFCASTTCLYAGLRAALQRARPEIESDMEVFDYYFEHLTSQTVCCSTPFMRFAGVENSTLASCILTTPDLSSEWDVTQALYRHLGRYLFQRAGVGVGVTGAGQDGKHISLLMRMINSHVEYHNYGCKRPVSVAAYMEPWHSQIFKFLETKLPENHERCPGIFTGLFVPELFFKLFRDTPWSDWYLFDPKDAGDLERLYGEEFEREYYRLVTAGKFCGRVSIKSLMFSIVNCAVKAGSPFILLKEACNAHFWRDLQGEAMNAANLCAEVLQPSRKSVATCNLANICLPRCLVNAPLAVRAQRADTQGDELLLALPRLSVTLPGEGAVGDGFSLARLRDATQCATFVVACSILQGSPTYDSRDMASMGLGVQGLADVFADLGWQYTDPPSRSLNKEIFEHMYFTALCTSSLIGLHTRKIFPGFKQSKYAGGWFHWHDWAGTDLSIPREIWSRLSERIVRDGLFNSQFIALMPTSGCAQVTGCSDAFYPFYANASTKVTNKEEALRPNRSFWRHVRLDDREALNLVGGRVSCLPEALRQRYLRFQTAFDYNQEDLIQMSRDRAPFVDQSQSHSLFLREEDAARASTLANLLVRSYELGLKTIMYYCRIE",
+          "organism": "Epstein-barr virus strain ag876",
+          "is_viral": true,
+          "pfam": []
+        }
+      ],
+      "category": "viral_host",
+      "found_by": "taxonomy Viruses + Eukaryota"
+    },
+    {
+      "pdb_id": "11RN",
+      "title": "Complex of B19V VP1u RBD and human transferrin receptor ectodomain",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Transferrin receptor protein 1, serum form",
+          "seq": "LYWDDLKRKLSEKLDSTDFTGTIKLLNENSYVPREAGSQKDENLALYVENQFREFKLSKVWRDQHFVKIQVKDSAQNSVIIVDKNGRLVYLVENPGGYVAYSKAATVTGKLVHANFGTKKDFEDLYTPVNGSIVIVRAGKITFAEKVANAESLNAIGVLIYMDQTKFPIVNAELSFFGHAHLGTGDPYTPGFPSFNHTQFPPSRSSGLPNIPVQTISRAAAEKLFGNMEGDCPSDWKTDSTCRMVTSESKNVKLTVSNVLKEIKILNIFGVIKGFVEPDHYVVVGAQRDAWGPGAAKSGVGTALLLKLAQMFSDMVLKDGFQPSRSIIFASWSAGDFGSVGATEWLEGYLSSLHLKAFTYINLDKAVLGTSNFKVSASPLLYTLIEKTMQNVKHPVTGQFLYQDSNWASKVEKLTLDNAAFPFLAYSGIPAVSFCFCEDTDYPYLGTTMDTYKELIERIPELNKVARAAAEVAGQFVIKLTHDVELNLDYERYNSQLLSFVRDLNQYRADIKEMGLSLQWLYSARGDFFRATSRLTTDFGNAEKTDRFVMKKLNDRVMRVEYHFLSPYVSPKESPFRHVFWGSGSHTLPALLENLKLRKQNNGAFNETLFRNQLALATWTIQGAANALSGDVWDIDN",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF02225",
+            "PF04253",
+            "PF04389"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "VP1 structural protein",
+          "seq": "WWESDDEFAKAVYQQFVEFYEKVTGTDLELIQILKDHYNISLDNPLENPSSLFDLVARIKNN",
+          "organism": "Human parvovirus B19",
+          "is_viral": true,
+          "pfam": []
+        }
+      ],
+      "category": "viral_host",
+      "found_by": "taxonomy Viruses + Eukaryota"
+    },
+    {
+      "pdb_id": "12PG",
+      "title": "GII.3 P-domain in complex with M6 Nanobody",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "VP1",
+          "seq": "GAVPEFGSKPFTLPILTISEMSNSRFPVPIDSLHTSPTENIVVQCQNGRVTLDGELMGTTQLLPSQICAFMGVLTRSTSRASDQADTATPRLFNYYWHIQLDNLNGTPYDPAEDIPGPLGTPDFRGKVFGVASQRNPDSTTRAHEAKVDTTAGRFTPKLGSLEISTESDDFHQNQPTRFTPVGIGVDNEADFQQWSLPDYSGQFTHNMNLAPAVAPNFPGEQLLFFRSQLPSSGGRSNGILDCLVPQEWVQHFYQESAPSQTQVALVRYVNPDTGRVLFEAKLHKLGFMTIAKNGDSPITVPPNGYFRFESWVNPFYTLAPMG",
+          "organism": "Norovirus Hu/Texas/TCH04-577/2004/US",
+          "is_viral": true,
+          "pfam": []
+        },
+        {
+          "entity_id": "2",
+          "name": "M6",
+          "seq": "QVKLQESGGGLVQAGESLRLSCAASGSNFSINGVGWYRQAPGKQRELVAGITNGGYTSYADSVKGRFTISTDNAKNTVYLQMNSLRPEDTAVYYCNANFQIHRSGADYVRNYWGQGTQVTVSA",
+          "organism": "Lama glama",
+          "is_viral": false,
+          "pfam": []
+        }
+      ],
+      "category": "viral_host",
+      "found_by": "taxonomy Viruses + Eukaryota"
+    },
+    {
+      "pdb_id": "13CM",
+      "title": "HAdV-C5 Hexon with coagulation factor II",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Hexon protein",
+          "seq": "MATPSMMPQWSYMHISGQDASEYLSPGLVQFARATETYFSLNNKFRNPTVAPTHDVTTDRSQRLTLRFIPVDREDTAYSYKARFTLAVGDNRVLDMASTYFDIRGVLDRGPTFKPYSGTAYNALAPKGAPNPCEWDEAATALEINLEEEDDDNEDEVDEQAEQQKTHVFGQAPYSGINITKEGIQIGVEGQTPKYADKTFQPEPQIGESQWYETEINHAAGRVLKKTTPMKPCYGSYAKPTNENGGQGILVKQQNGKLESQVEMQFFSTTEATAGNGDNLTPKVVLYSEDVDIETPDTHISYMPTIKEGNSRELMGQQSMPNRPNYIAFRDNFIGLMYYNSTGNMGVLAGQASQLNAVVDLQDRNTELSYQLLLDSIGDRTRYFSMWNQAVDSYDPDVRIIENHGTEDELPNYCFPLGGVINTETLTKVKPKTGQENGWEKDATEFSDKNEIRVGNNFAMEINLNANLWRNFLYSNIALYLPDKLKYSPSNVKISDNPNTYDYMNKRVVAPGLVDCYINLGARWSLDYMDNVNPFNHHRNAGLRYRSMLLGNGRYVPFHIQVPQKFFAIKNLLLLPGSYTYEWNFRKDVNMVLQSSLGNDLRVDGASIKFDSICLYATFFPMAHNTASTLEAMLRNDTNDQSFNDYLSAANMLYPIPANATNVPISIPSRNWAAFRGWAFTRLKTKETPSLGSGYDPYYTYSGSIPYLDGTFYLNHTFKKVAITFDSSVSWPGNDRLLTPNEFEIKRSVDGEGYNVAQCNMTKDWFLVQMLANYNIGYQGFYIPESYKDRMYSFFRNFQPMSRQVVDDTKYKDYQQVGILHQHNNSGFVGYLAPTMREGQAYPANFPYPLIGKTAVDSITQKKFLCDRTLWRIPFSSNFMSMGALTDLGQNLLYANSAHALDMTFEVDPMDEPTLLYVLFEVFDVVRVHRPHRGVIETVYLRTPFSAGNATT",
+          "organism": "Human adenovirus 5",
+          "is_viral": true,
+          "pfam": [
+            "PF01065",
+            "PF03678"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Prothrombin",
+          "seq": "ANTFLEEVRKGNLERECVEETCSYEEAFEALESSTATDVFWAKYTACETARTPRDKLAACLE",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00594"
+          ]
+        }
+      ],
+      "category": "viral_host",
+      "found_by": "taxonomy Viruses + Eukaryota"
+    },
+    {
+      "pdb_id": "13ES",
+      "title": "Cryo-EM structure of HAdV-C5 hexon trimer in complex with human coagulation factor X (FX)",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Hexon protein",
+          "seq": "MATPSMMPQWSYMHISGQDASEYLSPGLVQFARATETYFSLNNKFRNPTVAPTHDVTTDRSQRLTLRFIPVDREDTAYSYKARFTLAVGDNRVLDMASTYFDIRGVLDRGPTFKPYSGTAYNALAPKGAPNPCEWDEAATALEINLEEEDDDNEDEVDEQAEQQKTHVFGQAPYSGINITKEGIQIGVEGQTPKYADKTFQPEPQIGESQWYETEINHAAGRVLKKTTPMKPCYGSYAKPTNENGGQGILVKQQNGKLESQVEMQFFSTTEATAGNGDNLTPKVVLYSEDVDIETPDTHISYMPTIKEGNSRELMGQQSMPNRPNYIAFRDNFIGLMYYNSTGNMGVLAGQASQLNAVVDLQDRNTELSYQLLLDSIGDRTRYFSMWNQAVDSYDPDVRIIENHGTEDELPNYCFPLGGVINTETLTKVKPKTGQENGWEKDATEFSDKNEIRVGNNFAMEINLNANLWRNFLYSNIALYLPDKLKYSPSNVKISDNPNTYDYMNKRVVAPGLVDCYINLGARWSLDYMDNVNPFNHHRNAGLRYRSMLLGNGRYVPFHIQVPQKFFAIKNLLLLPGSYTYEWNFRKDVNMVLQSSLGNDLRVDGASIKFDSICLYATFFPMAHNTASTLEAMLRNDTNDQSFNDYLSAANMLYPIPANATNVPISIPSRNWAAFRGWAFTRLKTKETPSLGSGYDPYYTYSGSIPYLDGTFYLNHTFKKVAITFDSSVSWPGNDRLLTPNEFEIKRSVDGEGYNVAQCNMTKDWFLVQMLANYNIGYQGFYIPESYKDRMYSFFRNFQPMSRQVVDDTKYKDYQQVGILHQHNNSGFVGYLAPTMREGQAYPANFPYPLIGKTAVDSITQKKFLCDRTLWRIPFSSNFMSMGALTDLGQNLLYANSAHALDMTFEVDPMDEPTLLYVLFEVFDVVRVHRPHRGVIETVYLRTPFSAGNATT",
+          "organism": "Human adenovirus 5",
+          "is_viral": true,
+          "pfam": [
+            "PF01065",
+            "PF03678"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Coagulation factor X",
+          "seq": "MGRPLHLVLLSASLAGLLLLGESLFIRREQANNILARVTRANSFLEEMKKGHLERECMEETCSYEEAREVFEDSDKTNEFWNKYKDGDQCETSPCQNQGKCKDGLGEYTCTCLEGFEGKNCELFTRKLCSLDNGDCDQFCHEEQNSVVCSCARGYTLADNGKACIPTGPYPCGKQTLERRKRSVAQATSSSGEAPDSITWKPYDAADLDPTENPFDLLDFNQTQPERGDNNLTRIVGGQECKDGECPWQALLINEENEGFCGGTILSEFYILTAAHCLYQAKRFKVRVGDRNTEQEEGGEAVHEVEVVIKHNRFTKETYDFDIAVLRLKTPITFRMNVAPACLPERDWAESTLMTQKTGIVSGFGRTHEKGRQSTRLKMLEVPYVDRNSCKLSSSFIITQNMFCAGYDTKQEDACQGDSGGPHVTRFKDTYFVTGIVSWGEGCARKGKYGIYTKVTAFLKWIDRSMKTRGLPKAKSHAPEVITSSPLK",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00594"
+          ]
+        }
+      ],
+      "category": "viral_host",
+      "found_by": "taxonomy Viruses + Eukaryota"
+    },
+    {
+      "pdb_id": "1AK4",
+      "title": "HUMAN CYCLOPHILIN A BOUND TO THE AMINO-TERMINAL DOMAIN OF HIV-1 CAPSID",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "CYCLOPHILIN A",
+          "seq": "MVNPTVFFDIAVDGEPLGRVSFELFADKVPKTAENFRALSTGEKGFGYKGSCFHRIIPGFMCQGGDFTRHNGTGGKSIYGEKFEDENFILKHTGPGILSMANAGPNTNGSQFFICTAKTEWLDGKHVVFGKVKEGMNIVEAMERFGSRNGKTSKKITIADCGQLE",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00160"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "HIV-1 CAPSID",
+          "seq": "PIVQNLQGQMVHQAISPRTLNAWVKVVEEKAFSPEVIPMFSALSEGATPQDLNTMLNTVGGHQAAMQMLKETINEEAAEWDRLHPVHAGPIAPGQMREPRGSDIAGTTSTLQEQIGWMTHNPPIPVGEIYKRWIILGLNKIVRMY",
+          "organism": "Human immunodeficiency virus 1",
+          "is_viral": true,
+          "pfam": []
+        }
+      ],
+      "category": "viral_host",
+      "found_by": "taxonomy Viruses + Eukaryota"
+    },
+    {
+      "pdb_id": "1BUI",
+      "title": "Structure of the ternary microplasmin-staphylokinase-microplasmin complex: a proteinase-cofactor-substrate complex in action",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Plasminogen",
+          "seq": "AAPSFDCGKPQVEPKKCPGRVVGGCVAHPHSWPWQVSLRTRFGMHFCGGTLISPEWVLTAAHCLEKSPRPSSYKVILGAHQEVNLEPHVQEIEVSRLFLEPTRKDIALLKLSSPAVITDKVIPACLPSPNYVVADRTECFITGWGETQGTFGAGLLKEAQLPVIENKVCNRYEFLNGRVQSTELCAGHLAGGTDSCQGDSGGPLVCFEKDKYILQGVTSWGLGCARPNKPGVYVRVSRFVTWIEGVMRNN",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00089"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Staphylokinase",
+          "seq": "VLKGDDASYFEPTGPYLMVNVTGVDSKGNELLSPHYVEFPIKPGTTLTKEKIEYYVEWALDATAYKEFRVVELDPSAKIEVTYYDKNKKKEETKSFPITEKGFVVPDLSEHIKNPGFNLITKVVIEKK",
+          "organism": "Staphylococcus phage 42D.m",
+          "is_viral": true,
+          "pfam": [
+            "PF02821"
+          ]
+        }
+      ],
+      "category": "viral_host",
+      "found_by": "taxonomy Viruses + Eukaryota"
+    },
+    {
+      "pdb_id": "1I4E",
+      "title": "CRYSTAL STRUCTURE OF THE CASPASE-8/P35 COMPLEX",
+      "chains": [
+        {
+          "entity_id": "1",
+          "name": "Early 35 kDa protein",
+          "seq": "XCVIFPVEIDVSQTIIRDCQVDKQTRELVYINKIMNTQLTKPVLMMFNISGPIRSVTRKNNNLRDRIKSKVDEQFDQLERDYSDQMDGFHDSIKYFKDEHYSVSCQNGSVLKSKFAKILKSHDYTDKKSIEAYEKYCLPKLVDERNDYYVAVCVLKPGFENGSNQVLSFEYNPIGNKVIVPFAHEINDTGLYEYDVVAYVDSVQFDGEQFEEFVQSLILPSSFKNSEKVLYYNEASKNKSMIYKALEFTTESSWGKSEKYNWKIFCNGFIYDKKSKVLYVKLHNVTSALNKNVILNTIK",
+          "organism": "Autographa californica nucleopolyhedrovirus",
+          "is_viral": true,
+          "pfam": [
+            "PF02331"
+          ]
+        },
+        {
+          "entity_id": "2",
+          "name": "Caspase-8",
+          "seq": "LDKVYQMKSKPRGYCLIINNHNFAKAREKVPKLHSIRDRNGTHLDAGALTTTFEELHFEIKPHHDCTVEQIYEILKIYQLMDHSNMDCFICCILSHGDKGIIYGTDGQEAPIYELTSQFTGLKCPSLAGKPKVFFIQACQGDNYQKGIPVETDSEEQPYLEMDLSSPQTRYIPDEADFLLGMATVNNCVSYRNPAEGTWYIQSLCQSLRERCPRGDDILTILTEVNYEVSNKDDKKNMGKQMPQPTFTLRKKLVFPSD",
+          "organism": "Homo sapiens",
+          "is_viral": false,
+          "pfam": [
+            "PF00656"
+          ]
+        }
+      ],
+      "category": "viral_host",
+      "found_by": "taxonomy Viruses + Eukaryota"
+    }
+  ]
+}

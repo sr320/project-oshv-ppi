@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-18T14:22:23+00:00",
-  "commit": "766333f",
+  "generated_at": "2026-12-18T14:56:09+00:00",
+  "commit": "280af9b",
   "repo_url": "https://github.com/sr320/project-oshv-ppi",
   "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-oshv-ppi",
   "gannet_available": false,
@@ -59,7 +59,7 @@
       "id": "1",
       "title": "Construct hygiene & Tillicum staging",
       "status": "done",
-      "note": "Staging (job 646456): boltz_2.2.1.sif built from containers/boltz.def (9.7 GB, version assert passed, torch 2.5.0a0 nv24.10); C. gigas proteome + GFF3 + feature table downloaded and gzip-verified. Hygiene (job 646646, 67 s): 51,045 proteins -> 26,073 canonical (one per GeneID, matching the annotated protein-coding gene count), CD-HIT 4.8.1 at 90%, giants >1000 aa split on Pfam-A domains via hmmscan (210 chains from Pfam domains, 26 via window fallback, 567 unsplit) -> 803 chains and 11,889 pairs, 98.9% of the 12,025 planned. All integrity checks pass: no chain missing from the FASTA, none over the 1,500 aa cap, unique pair_ids, 11,589 non-control pairs split evenly across 16 shards with no duplicates. CAVEATS: SP/TM calls are a Kyte-Doolittle heuristic, not SignalP 6 / DeepTMHMM (licence-gated and not installed). Per-arm composition deviates from plan even though the total matches: A1 3,880 (plan 3,200) and A3 2,677 (plan 1,650) overshoot because domain splitting multiplies chains, while A2 is 1,071 (plan 3,120) because only 118 host A2 candidates were found against 130 wanted. 979 pairs still dropped by the length cap. Arm P (35 PDB benchmarks) is NOT generated and still blocks Phase 3 calibration."
+      "note": "Staging (job 646456): boltz_2.2.1.sif built from containers/boltz.def (9.7 GB, version assert passed, torch 2.5.0a0 nv24.10); C. gigas proteome + GFF3 + feature table downloaded and gzip-verified. Hygiene (job 646646, 67 s): 51,045 proteins -> 26,073 canonical (one per GeneID, matching the annotated protein-coding gene count), CD-HIT 4.8.1 at 90%, giants >1000 aa split on Pfam-A domains via hmmscan (210 chains from Pfam domains, 26 via window fallback, 567 unsplit) -> 803 chains and 11,889 pairs, 98.9% of the 12,025 planned. All integrity checks pass: no chain missing from the FASTA, none over the 1,500 aa cap, unique pair_ids, 11,589 non-control pairs split evenly across 16 shards with no duplicates. CAVEATS: SP/TM calls are a Kyte-Doolittle heuristic, not SignalP 6 / DeepTMHMM (licence-gated and not installed). Per-arm composition deviates from plan even though the total matches: A1 3,880 (plan 3,200) and A3 2,677 (plan 1,650) overshoot because domain splitting multiplies chains, while A2 is 1,071 (plan 3,120) because only 118 host A2 candidates were found against 130 wanted. 979 pairs still dropped by the length cap. Arm P is now built (scripts/01c_build_arm_p.py): 31 PDB complexes discovered through the RCSB search API and verified against the data API -- 7 BIR/IAP, 8 E2-ubiquitin, 8 PRR-ligand, 8 virus x eukaryotic host -- against a target of 35, so Phase 3 calibration is unblocked."
     },
     {
       "id": "2",

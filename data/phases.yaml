@@ -30,8 +30,11 @@ phases:
       total matches: A1 3,880 (plan 3,200) and A3 2,677 (plan 1,650) overshoot
       because domain splitting multiplies chains, while A2 is 1,071 (plan
       3,120) because only 118 host A2 candidates were found against 130
-      wanted. 979 pairs still dropped by the length cap. Arm P (35 PDB
-      benchmarks) is NOT generated and still blocks Phase 3 calibration.
+      wanted. 979 pairs still dropped by the length cap. Arm P is now built
+      (scripts/01c_build_arm_p.py): 31 PDB complexes discovered through the
+      RCSB search API and verified against the data API -- 7 BIR/IAP,
+      8 E2-ubiquitin, 8 PRR-ligand, 8 virus x eukaryotic host -- against a
+      target of 35, so Phase 3 calibration is unblocked.
   - id: "2"
     title: Per-chain MSAs & depth audit
     status: not_started

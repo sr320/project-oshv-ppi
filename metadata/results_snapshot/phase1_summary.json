@@ -9,18 +9,19 @@
   "viral_orfs_in": 118,
   "host_proteins_in": 51045,
   "host_canonical": 26073,
-  "unique_chains": 803,
+  "unique_chains": 865,
   "pairs_by_arm": {
     "A1": 3880,
     "A2": 1071,
     "A3": 2677,
     "A4": 1298,
     "C": 300,
+    "P": 31,
     "R1": 2063,
     "R2": 600
   },
-  "pairs_total": 11889,
+  "pairs_total": 11920,
   "pairs_dropped_over_cap": 979,
   "shards": 16,
-  "benchmark_arm_P": "not generated - requires a curated PDB complex list"
+  "benchmark_arm_P": "31 verified RCSB complexes"
 }
