@@ -59,6 +59,9 @@ SP_WINDOW = 12
 SP_THRESHOLD = 1.5
 SP_MAX_CLEAVAGE = 40
 MIN_CHAIN_AA = 50
+# PLAN.md 2.5: "Split multi-domain giant proteins (>1,000 aa) into annotated
+# Pfam/InterPro domains prior to pairing."
+SPLIT_THRESHOLD = 1000
 
 # Planned arm sizing (PLAN.md section 3).
 ARM_PLAN = {
@@ -292,6 +295,136 @@ def cdhit_collapse(records, identity: float, cdhit_bin: str | None):
     return kept, "internal_fallback"
 
 
+# ----------------------------------------------------------- domain parsing
+
+# Region names that carry no domain information and must not drive a split.
+_REGION_JUNK = re.compile(
+    r"^(provisional|validated|reviewed|putative conserved domain|"
+    r"uncharacteri[sz]ed|hypothetical|region)\b", re.I)
+
+
+def pfam_domains(seqs, pfam_db, hmmscan, cpus=2, evalue=1e-5):
+    """Run hmmscan against Pfam-A and return {id: [(start0, end, name)]}.
+
+    Used for the chains that exceed SPLIT_THRESHOLD. The RefSeq GenPept file
+    for this assembly carries essentially no CDD Region features (51,045
+    records, 1 Region line), so annotated domains have to be computed.
+    """
+    if not seqs or not hmmscan or not pfam_db or not Path(pfam_db).exists():
+        return {}
+    tmp = Path(tempfile.mkdtemp(prefix="pfam_"))
+    try:
+        fin, tblout = tmp / "in.faa", tmp / "dom.tbl"
+        write_fasta(fin, [(k, "", v) for k, v in seqs.items()])
+        subprocess.run(
+            [hmmscan, "--cpu", str(cpus), "--domE", str(evalue), "--noali",
+             "--domtblout", str(tblout), str(pfam_db), str(fin)],
+            check=True, capture_output=True,
+        )
+        out = defaultdict(list)
+        for line in tblout.open():
+            if line.startswith("#"):
+                continue
+            f = line.split()
+            if len(f) < 23:
+                continue
+            # domtblout: 0 target(Pfam) 3 query 11 i-Evalue 19 env_from 20 env_to
+            try:
+                if float(f[12]) > evalue:
+                    continue
+                out[f[3]].append((int(f[19]) - 1, int(f[20]), f[0]))
+            except ValueError:
+                continue
+        return dict(out)
+    except (subprocess.CalledProcessError, OSError) as exc:
+        log(f"    hmmscan failed ({exc}); falling back to window split")
+        return {}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def load_domains(gpff_path: Path):
+    """Parse NCBI GenPept Region features into per-accession domain boundaries.
+
+    Returns {accession: [(start0, end, name), ...]} using NCBI's curated
+    CDD/Pfam annotations, which is what PLAN.md means by splitting giants on
+    annotated Pfam/InterPro domains. Coordinates in the file are 1-based
+    inclusive; they are returned 0-based half-open.
+    """
+    if not gpff_path or not gpff_path.exists():
+        return {}
+    doms: dict[str, list] = defaultdict(list)
+    acc = None
+    pending = None           # (start0, end) awaiting its /region_name
+    name_buf = None          # accumulating a wrapped /region_name value
+    opener = gzip.open if gpff_path.suffix == ".gz" else open
+
+    def flush():
+        nonlocal pending, name_buf
+        if pending and name_buf:
+            nm = name_buf.strip().strip('"')
+            nm = nm.split(";")[0].strip()
+            if nm and not _REGION_JUNK.match(nm):
+                doms[acc].append((pending[0], pending[1], nm))
+        pending, name_buf = None, None
+
+    with opener(gpff_path, "rt", errors="replace") as fh:
+        for line in fh:
+            if line.startswith("VERSION"):
+                flush()
+                parts = line.split()
+                acc = parts[1] if len(parts) > 1 else None
+            elif line.startswith("     Region "):
+                flush()
+                m = re.search(r"(\d+)\.\.(\d+)", line)
+                if m and acc:
+                    pending = (int(m.group(1)) - 1, int(m.group(2)))
+            elif pending is not None and '/region_name="' in line:
+                name_buf = line.split('/region_name="', 1)[1].rstrip("\n")
+                if name_buf.endswith('"'):
+                    flush()
+            elif name_buf is not None and line.startswith(" " * 21):
+                name_buf += " " + line.strip()
+                if name_buf.endswith('"'):
+                    flush()
+            elif line.startswith("//"):
+                flush()
+                acc = None
+    flush()
+    return dict(doms)
+
+
+def split_on_domains(seq, cap, domains, pad=20):
+    """Split an over-length chain on annotated domain boundaries.
+
+    Returns (pieces, method). Each piece is (subsequence, label). Falls back to
+    overlapping windows -- keeping ALL of them, not just the first -- when the
+    accession has no usable annotation.
+    """
+    usable = [
+        (a, b, nm) for a, b, nm in sorted(domains or [])
+        if MIN_CHAIN_AA <= (b - a) <= cap and not (a == 0 and b >= len(seq) - 5)
+    ]
+    merged = []
+    for a, b, nm in usable:
+        a2, b2 = max(0, a - pad), min(len(seq), b + pad)
+        if merged and a2 <= merged[-1][1] and (b2 - merged[-1][0]) <= cap:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], b2),
+                          merged[-1][2] + "+" + nm)
+        else:
+            merged.append((a2, b2, nm))
+    if merged:
+        pieces = [(seq[a:b], re.sub(r"[^A-Za-z0-9]+", "", nm)[:18] or "dom")
+                  for a, b, nm in merged if (b - a) >= MIN_CHAIN_AA]
+        if pieces:
+            return pieces, "pfam_domain"
+    step = max(cap - 100, 100)
+    wins = [(seq[i:i + cap], f"w{j + 1}")
+            for j, i in enumerate(range(0, len(seq), step))
+            if len(seq[i:i + cap]) >= MIN_CHAIN_AA]
+    return (wins or [(seq[:cap], "w1")]), "window"
+
+
 # ------------------------------------------------------------------ inputs
 
 def load_viral():
@@ -394,10 +527,26 @@ def make_chain(cid, species, arm, seq, topo, trim, split="none", source=""):
     }
 
 
-def window_split(seq, cap):
-    """Split an over-length chain into overlapping windows (no Pfam available)."""
-    step = cap - 100
-    return [seq[i:i + cap] for i in range(0, len(seq), step) if len(seq[i:i + cap]) >= MIN_CHAIN_AA]
+def emit_pieces(base_id, seq, cap, domains):
+    """Yield (chain_id, subsequence, split_method) for one trimmed protein.
+
+    Short chains pass through whole. Over-length chains are split on annotated
+    domains where possible, and EVERY resulting piece becomes its own foldable
+    chain -- keeping only the first would silently discard C-terminal domains.
+    """
+    budget = min(SPLIT_THRESHOLD, cap - 200)
+    if len(seq) <= budget:
+        return [(base_id, seq, "none")]
+    pieces, method = split_on_domains(seq, budget, domains)
+    out, used = [], set()
+    for sub, label in pieces:
+        lab, n = label, 1
+        while lab in used:
+            n += 1
+            lab = f"{label}{n}"
+        used.add(lab)
+        out.append((f"{base_id}:{lab}", sub, method))
+    return out
 
 
 def main() -> int:
@@ -410,6 +559,9 @@ def main() -> int:
     ap.add_argument("--max-complex", type=int, default=1500)
     ap.add_argument("--shards", type=int, default=16)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--pfam-db", default=os.environ.get("PFAM_DB", ""),
+                    help="path to a hmmpress-ed Pfam-A.hmm, for domain splitting")
+    ap.add_argument("--cpus", type=int, default=int(os.environ.get("SLURM_CPUS_PER_TASK", 2)))
     args = ap.parse_args()
 
     rng = random.Random(args.seed)
@@ -437,6 +589,14 @@ def main() -> int:
     host = canonical_per_gene(host_all)
     log(f"      {len(host)} canonical (longest per GeneID)")
 
+    gpff = next(raw_dir.glob("*_protein.gpff.gz"), None)
+    domains = load_domains(gpff)
+    if domains:
+        log(f"      domain annotations: {len(domains)} accessions, "
+            f"{sum(len(v) for v in domains.values())} regions ({gpff.name})")
+    else:
+        log("      domain annotations: NONE (no *_protein.gpff.gz) -> window split")
+
     cats = categorise_host(host)
     for arm in ("A1", "A2", "A3", "A4"):
         log(f"      {arm}: {len(cats[arm])} candidate host proteins")
@@ -458,58 +618,74 @@ def main() -> int:
             arm = "A1" if t["tm_segments"] else ("A2" if t["sp_cleavage"] else "A4")
         pools[arm].append(v)
 
-    viral_chains, host_chains = [], []
+    # Stage trimmed chains first, then resolve domains for the over-length
+    # ones in a single hmmscan, then emit. hmmscan runs on the TRIMMED
+    # sequence so domain coordinates need no offset correction.
+    staged = []   # (base_id, species, arm, seq, topo, trim, source_id)
+
     for arm in ("A1", "A2", "A3", "A4"):
         want = ARM_PLAN[arm]["viral"]
-        cand = sorted(pools[arm], key=lambda v: -len(v["seq"]))[:want]
-        for v in cand:
+        for v in sorted(pools[arm], key=lambda v: -len(v["seq"]))[:want]:
             t = vtopo[v["id"]]
             seq, trim = ectodomain(v["seq"], t) if arm == "A1" else mature(v["seq"], t)
-            if len(seq) < MIN_CHAIN_AA:
-                continue
-            split = "none"
-            if len(seq) > args.max_complex - 200:
-                seq, split = window_split(seq, args.max_complex - 200)[0], "window"
-            viral_chains.append(
-                make_chain(f"{v['id']}|{arm}", "oshv1", arm, seq, t, trim, split, v["id"]))
+            if len(seq) >= MIN_CHAIN_AA:
+                staged.append((f"{v['id']}|{arm}", "oshv1", arm, seq, t, trim, v["id"]))
 
-    # --- host chains --------------------------------------------------------
     collapse_method = None
     for arm in ("A1", "A2", "A3", "A4"):
         want = ARM_PLAN[arm]["host"]
         kept, method = cdhit_collapse(cats[arm], args.identity, cdhit_bin)
         collapse_method = collapse_method or method
-        kept = sorted(kept, key=lambda p: -len(p["seq"]))[:want]
-        for p in kept:
+        for p in sorted(kept, key=lambda x: -len(x["seq"]))[:want]:
             t = annotate_topology(p["seq"], args.sptm)
             seq, trim = ectodomain(p["seq"], t) if arm == "A1" else mature(p["seq"], t)
-            if len(seq) < MIN_CHAIN_AA:
-                continue
-            split = "none"
-            if len(seq) > args.max_complex - 200:
-                seq, split = window_split(seq, args.max_complex - 200)[0], "window"
-            host_chains.append(
-                make_chain(f"{p['id']}|{arm}", "cgigas", arm, seq, t, trim, split, p["id"]))
+            if len(seq) >= MIN_CHAIN_AA:
+                staged.append((f"{p['id']}|{arm}", "cgigas", arm, seq, t, trim, p["id"]))
     log(f"      host redundancy collapse: {collapse_method}")
 
-    # --- R1 background grid -------------------------------------------------
+    # R1 background grid
     r1_host_pool = [p for p in cats["_nonimmune"] if MIN_CHAIN_AA <= len(p["seq"]) <= 900]
     r1_hosts = rng.sample(r1_host_pool, min(ARM_PLAN["R1"]["host"], len(r1_host_pool)))
     r1_virals = rng.sample(viral, min(ARM_PLAN["R1"]["viral"], len(viral)))
     for v in r1_virals:
         t = vtopo[v["id"]]
         seq, trim = mature(v["seq"], t)
-        if len(seq) < MIN_CHAIN_AA:
-            continue
-        if len(seq) > args.max_complex - 200:
-            seq, trim = window_split(seq, args.max_complex - 200)[0], "window"
-        viral_chains.append(make_chain(f"{v['id']}|R1", "oshv1", "R1", seq, t, trim, "none", v["id"]))
+        if len(seq) >= MIN_CHAIN_AA:
+            staged.append((f"{v['id']}|R1", "oshv1", "R1", seq, t, trim, v["id"]))
     for p in r1_hosts:
         t = annotate_topology(p["seq"], args.sptm)
         seq, trim = mature(p["seq"], t)
-        if len(seq) < MIN_CHAIN_AA:
-            continue
-        host_chains.append(make_chain(f"{p['id']}|R1", "cgigas", "R1", seq, t, trim, "none", p["id"]))
+        if len(seq) >= MIN_CHAIN_AA:
+            staged.append((f"{p['id']}|R1", "cgigas", "R1", seq, t, trim, p["id"]))
+
+    # Resolve domains for everything above the split threshold.
+    oversize = {b: sq for b, _, _, sq, _, _, _ in staged if len(sq) > SPLIT_THRESHOLD}
+    dom_by_base = {}
+    domain_source = "none"
+    if oversize:
+        log(f"      {len(oversize)} chains exceed {SPLIT_THRESHOLD} aa; resolving domains")
+        hs = shutil.which("hmmscan")
+        hits = pfam_domains(oversize, args.pfam_db, hs, cpus=args.cpus)
+        if hits:
+            dom_by_base, domain_source = hits, "pfam_hmmscan"
+            log(f"      hmmscan: domains for {len(hits)}/{len(oversize)} chains")
+        else:
+            # NCBI GenPept fallback (coordinates are on the untrimmed protein,
+            # so only usable when trimming removed nothing).
+            gp = {b: domains.get(src) for b, _, _, sq, _, tr, src in staged
+                  if len(sq) > SPLIT_THRESHOLD and tr == "none" and domains.get(src)}
+            if gp:
+                dom_by_base, domain_source = gp, "ncbi_gpff"
+            else:
+                domain_source = "window_fallback"
+                log("      no domain source available; using overlapping windows")
+
+    viral_chains, host_chains = [], []
+    for base, species, arm, seq, t, trim, src in staged:
+        for cid, sub, split in emit_pieces(base, seq, args.max_complex,
+                                           dom_by_base.get(base)):
+            ch = make_chain(cid, species, arm, sub, t, trim, split, src)
+            (viral_chains if species == "oshv1" else host_chains).append(ch)
 
     log("[5/7] building pairs")
     by_arm_v, by_arm_h = defaultdict(list), defaultdict(list)
@@ -613,6 +789,8 @@ def main() -> int:
         "seed": args.seed,
         "sptm_method": args.sptm,
         "host_collapse_method": collapse_method,
+        "domain_source": domain_source,
+        "split_threshold_aa": SPLIT_THRESHOLD,
         "identity": args.identity,
         "max_complex_len": args.max_complex,
         "viral_orfs_in": len(viral),

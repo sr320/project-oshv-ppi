@@ -48,6 +48,7 @@ python3 "${REPO_ROOT}/scripts/01_construct_hygiene.py" \
     --sptm "${SPTM_METHOD:-heuristic}" \
     --identity 0.90 \
     --max-complex "${MAX_COMPLEX_LEN}" \
+    --pfam-db "${SCRATCH_DIR}/pfam/Pfam-A.hmm" \
     --shards 16 \
     --seed 1
 
