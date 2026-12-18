@@ -56,9 +56,21 @@ phases:
     title: H200 calibration & timing slice
     status: not_started
     note: >-
-      slurm/03_benchmark_and_calibration.sbatch runs Positive benchmarks (P),
-      shuffled controls (C), and an R1 timing slice on 1x H200 to measure
-      empirical pairs/H200-h and verify zero sasa_failed/pae_shape_mismatch.
+      IMPLEMENTED and ready, waiting on Phase 2 MSAs. scripts/03_calibrate.py
+      folds arm P (31), an arm C slice (120) and an arm R1 slice (120) on a
+      full H200 -- not a MIG slice, since this is the throughput measurement
+      that sizes the Phase 4 array -- then extracts interface metrics and
+      derives ipSAE / interface-pLDDT cutoffs at 5% and 1% FPR against this
+      campaign's own null, reported alongside the inherited caligus
+      thresholds (0.7007 / 78.39) with their realised sensitivity and FPR.
+      Metric code is vendored from project-shell-fold rather than rewritten,
+      so values stay numerically comparable with the campaign those
+      thresholds came from. Shuffled controls fold with msa: empty, without
+      which the 44 arm-C chains would reuse their unshuffled alignments and
+      void the control. Gate before Phase 4: phase3_summary.json must report
+      clean_extraction true (zero pae_shape_mismatch, zero sasa_failed).
+      Dry run confirms manifest loading and pair selection (271 pairs, all
+      chain references resolve).
   - id: "4"
     title: Sharded Boltz-2 seed-1 screen
     status: not_started
