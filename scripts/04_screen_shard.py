@@ -112,7 +112,10 @@ def main() -> int:
     ap.add_argument("--ipsae-threshold", type=float, default=None)
     ap.add_argument("--plddt-threshold", type=float, default=None)
     ap.add_argument("--keep-hit-structures", action="store_true")
-    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--limit", type=int, default=0,
+                    help="fold at most N pairs (0 = no limit)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="report what would be folded, write nothing, fold nothing")
     ap.add_argument("--stop-after-minutes", type=float, default=0,
                     help="stop cleanly before the walltime kills the task")
     args = ap.parse_args()
@@ -158,6 +161,16 @@ def main() -> int:
     if missing:
         raise SystemExit(f"{len(missing)} pairs reference unknown chains, "
                          f"e.g. {missing[:3]}")
+
+    if args.dry_run:
+        have_msa = sum(1 for p in todo
+                       if (msa_dir / f"{LF.safe(p['viral_chain'])}.a3m").exists()
+                       and (msa_dir / f"{LF.safe(p['host_chain'])}.a3m").exists())
+        log(f"[shard {sid}] DRY RUN: {len(todo)} pairs would be folded; "
+            f"{have_msa} have an MSA for both chains; "
+            f"max complex {max(int(p['complex_len']) for p in todo)} aa")
+        log(f"[shard {sid}] nothing written")
+        return 0
 
     new_file = not metrics_path.exists() or metrics_path.stat().st_size == 0
     fh = metrics_path.open("a")
