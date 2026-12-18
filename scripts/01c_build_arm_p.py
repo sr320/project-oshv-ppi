@@ -41,38 +41,42 @@ ANTIBODY = re.compile(
     r"\bscfv\b|\bfab\b|\bvhh\b|antibody|immunoglobulin|"
     r"heavy chain variable|light chain variable|\bigg\b", re.I)
 
-# category -> full-text queries. Several per category, deduplicated, so the
-# set does not hinge on one phrasing.
+# Category -> structured RCSB queries. Pfam-domain and taxonomy predicates
+# are used instead of full-text, which matched any entry merely MENTIONING a
+# term and pulled in PI3K subunits and hemagglutinin HA1/HA2 under
+# "Toll-like receptor ectodomain complex".
+def _pfam(pf):
+    return {"type": "terminal", "service": "text", "parameters": {
+        "attribute": "rcsb_polymer_entity_annotation.annotation_id",
+        "operator": "exact_match", "value": pf}}
+
+
+def _lineage(name):
+    return {"type": "terminal", "service": "text", "parameters": {
+        "attribute": "rcsb_entity_source_organism.taxonomy_lineage.name",
+        "operator": "exact_match", "value": name}}
+
+
 CATEGORIES = {
-    "bir_caspase": [
-        "inhibitor of apoptosis BIR domain caspase complex",
-        "XIAP BIR domain caspase peptide complex",
-        "survivin BIR domain complex",
-    ],
-    "ring_e2": [
-        "RING domain E2 ubiquitin conjugating enzyme complex",
-        "RING finger ubiquitin ligase UBE2 complex",
-        "cullin RING ligase E2 complex",
-    ],
-    "prr_ligand": [
-        "Toll-like receptor ectodomain complex",
-        "TLR2 TLR1 lipopeptide complex",
-        "C-type lectin carbohydrate recognition domain complex",
-        "peptidoglycan recognition protein complex",
-        "complement C1q globular domain complex",
-        "interleukin-1 receptor cytokine complex",
-        "tumor necrosis factor receptor complex",
-    ],
-    "viral_host": [
-        "viral immune evasion protein host receptor complex",
-        "herpesvirus glycoprotein host receptor complex",
-        "viral chemokine binding protein complex",
-        "poxvirus immunomodulator host cytokine complex",
-        "viral inhibitor host innate immune signaling complex",
-        "viral protein host MHC complex",
-        "measles virus hemagglutinin SLAM receptor complex",
-        "coronavirus receptor binding domain ACE2 complex",
-    ],
+    # BIR / IAP complexes -- the direct analogue of OsHV-1 ORF42/87/99/106.
+    "bir_caspase": {"queries": [("Pfam PF00653 BIR", _pfam("PF00653"))],
+                    "require": None},
+    # E2 ubiquitin-conjugating enzyme complexes -- analogue of the viral
+    # RING-finger E3s in arm A3.
+    "ring_e2": {"queries": [("Pfam PF00179 UBC", _pfam("PF00179"))],
+                "require": None},
+    # Pattern-recognition / innate-immune receptor folds, matching the host
+    # side of arm A1.
+    "prr_ligand": {"queries": [
+        ("Pfam PF00059 Lectin_C", _pfam("PF00059")),
+        ("Pfam PF01582 TIR", _pfam("PF01582")),
+        ("Pfam PF00386 C1q", _pfam("PF00386")),
+        ("Pfam PF00147 Fibrinogen_C", _pfam("PF00147")),
+    ], "require": None},
+    # Genuine virus x host complexes: entry touches a viral lineage, and the
+    # two entities are verified to be one viral and one non-viral.
+    "viral_host": {"queries": [("taxonomy Viruses", _lineage("Viruses"))],
+                   "require": "cross_kingdom"},
 }
 
 
@@ -112,12 +116,11 @@ def get(url, retries=4):
     return {}
 
 
-def search_entries(text, rows=25):
+def search_entries(node, rows=25):
     """Entries with exactly two distinct protein entities, experimental only."""
     q = {
         "query": {"type": "group", "logical_operator": "and", "nodes": [
-            {"type": "terminal", "service": "full_text",
-             "parameters": {"value": text}},
+            node,
             {"type": "terminal", "service": "text", "parameters": {
                 "attribute": "rcsb_entry_info.polymer_entity_count_protein",
                 "operator": "equals", "value": 2}},
@@ -161,9 +164,16 @@ def fetch_complex(pdb_id, min_aa, max_chain, max_complex):
             return None
         name = ((ent.get("rcsb_polymer_entity", {}) or {}).get("pdbx_description")
                 or f"entity{eid}")
+        srcs = ent.get("rcsb_entity_source_organism") or []
+        organism = (srcs[0].get("ncbi_scientific_name") if srcs else "") or ""
+        lineage = []
+        for sdict in srcs:
+            lineage += [x.get("name", "") for x in (sdict.get("taxonomy_lineage") or [])]
+        is_viral = any(x == "Viruses" for x in lineage)
         if not (min_aa <= len(seq) <= max_chain):
             return None
-        chains.append({"entity_id": eid, "name": name, "seq": seq})
+        chains.append({"entity_id": eid, "name": name, "seq": seq,
+                       "organism": organism, "is_viral": is_viral})
     if len(chains) != 2:
         return None
     if chains[0]["seq"] + chains[1]["seq"] == "" :
@@ -183,21 +193,21 @@ def main() -> int:
     ap.add_argument("--min-aa", type=int, default=50)
     ap.add_argument("--max-chain", type=int, default=1200)
     ap.add_argument("--max-complex", type=int, default=1500)
-    ap.add_argument("--rows", type=int, default=25)
+    ap.add_argument("--rows", type=int, default=60)
     args = ap.parse_args()
 
     OUT.mkdir(parents=True, exist_ok=True)
     per_cat = max(1, args.target // len(CATEGORIES))
 
     kept, seen, sigs = [], set(), set()
-    for cat, queries in CATEGORIES.items():
+    for cat, spec in CATEGORIES.items():
         got = 0
         print(f"[{cat}] target {per_cat}")
-        for qtext in queries:
+        for qtext, node in spec["queries"]:
             if got >= per_cat:
                 break
-            ids = search_entries(qtext, rows=args.rows)
-            print(f"    query {qtext!r}: {len(ids)} entries")
+            ids = search_entries(node, rows=args.rows)
+            print(f"    query {qtext}: {len(ids)} entries")
             for pid in ids:
                 if got >= per_cat or pid in seen:
                     continue
@@ -205,6 +215,10 @@ def main() -> int:
                 rec = fetch_complex(pid, args.min_aa, args.max_chain, args.max_complex)
                 if not rec:
                     continue
+                if spec["require"] == "cross_kingdom":
+                    vir = [c["is_viral"] for c in rec["chains"]]
+                    if sorted(vir) != [False, True]:
+                        continue      # viral-viral or host-host, not virus x host
                 sig = tuple(sorted(c["seq"][:80] for c in rec["chains"]))
                 if sig in sigs:
                     continue      # re-deposition of a complex already kept
@@ -213,9 +227,10 @@ def main() -> int:
                 rec["found_by"] = qtext
                 kept.append(rec)
                 got += 1
-                print(f"      + {pid}  {rec['chains'][0]['name'][:34]!r} x "
-                      f"{rec['chains'][1]['name'][:34]!r}  "
-                      f"{len(rec['chains'][0]['seq'])}+{len(rec['chains'][1]['seq'])} aa")
+                c0, c1 = rec["chains"]
+                tag = " [virus x host]" if spec["require"] == "cross_kingdom" else ""
+                print(f"      + {pid}  {c0['name'][:32]!r} x {c1['name'][:32]!r}  "
+                      f"{len(c0['seq'])}+{len(c1['seq'])} aa{tag}")
         if got < per_cat:
             print(f"    WARNING: {cat} yielded {got}/{per_cat}")
 
@@ -227,7 +242,8 @@ def main() -> int:
                     "max_complex": args.max_complex,
                     "two_protein_entities": True, "max_pairwise_identity": 0.9,
                     "antibody_binders_excluded": True,
-                    "redepositions_collapsed": True},
+                    "redepositions_collapsed": True,
+                    "query_mode": "structured Pfam / taxonomy, not full-text"},
         "n": len(kept),
         "by_category": {c: sum(1 for k in kept if k["category"] == c)
                         for c in CATEGORIES},
