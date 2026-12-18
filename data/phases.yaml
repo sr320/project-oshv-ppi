@@ -1,0 +1,152 @@
+# Pipeline phase status, campaign arm definitions, and open decisions.
+# status: done | in_progress | not_started
+# arm stage: designed | msas | folded | calibrated | replicated
+phases:
+  - id: "0"
+    title: Viral & host inventory triage
+    status: done
+    note: >-
+      scripts/00_fetch_and_triage.py fetches OsHV-1 RefSeq (NC_005881.2) and
+      uVarA (KY242785.1) plus C. gigas xbMagGiga1.1 (GCF_963853765.1) summary,
+      deduplicates terminal-repeat CDS, transfers functional annotations, and
+      maps uVar divergence into metadata/phase0_snapshot.json.
+  - id: "1"
+    title: Construct hygiene & Tillicum staging
+    status: not_started
+    note: >-
+      slurm/01_stage_boltz_and_dbs.sbatch builds the Boltz-2 2.2.1 Apptainer
+      container in /tmp, stages weights/CCD to /gpfs/scrubbed, pulls C. gigas
+      protein.faa.gz + genomic.gff.gz, trims SP/TM regions, collapses 90%
+      isoform redundancy, and writes arm pair manifests.
+  - id: "2"
+    title: Per-chain MSAs & depth audit
+    status: not_started
+    note: >-
+      slurm/02_generate_msas.sbatch builds ~960 unique chain MSAs, augments
+      Malacoherpesviridae viral alignments across OsHV-1 isolates + AbHV, and
+      logs per-chain depth into results/phase2_msas/msa_depth.tsv.
+  - id: "3"
+    title: H200 calibration & timing slice
+    status: not_started
+    note: >-
+      slurm/03_benchmark_and_calibration.sbatch runs Positive benchmarks (P),
+      shuffled controls (C), and an R1 timing slice on 1x H200 to measure
+      empirical pairs/H200-h and verify zero sasa_failed/pae_shape_mismatch.
+  - id: "4"
+    title: Sharded Boltz-2 seed-1 screen
+    status: not_started
+    note: >-
+      slurm/04_boltz2_screen_array.sbatch (--array=0-15, 1x H200 per task) folds
+      all 12,025 seed-1 pairs across Arms A1-A4, R1, and R2 and extracts ipSAE,
+      pDockQ2, interface pLDDT, cross-group ipTM, pDockQ, and BSA.
+  - id: "5"
+    title: Seed 2-3 replication & calibration
+    status: not_started
+    note: >-
+      slurm/05_seed_replication.sbatch replicates seeds 2 and 3 on all seed-1
+      hits plus arm-matched non-hits, derives depth-stratified thresholds, and
+      writes arm_rates.tsv and structural_calibration.tsv.
+  - id: "6"
+    title: Priming triage & gannet sync
+    status: not_started
+    note: >-
+      Band 3/3 seed-stable hits across structure, early OsHV-1 kinetics / uVar
+      conservation, host hemocyte/gill/gonad priming expression, and soluble
+      expressibility; sync to gannet and metadata/results_snapshot/.
+
+arms:
+  - id: A1
+    name: Surface & Entry (Seed Bath)
+    category: biological
+    axis: Viral membrane/envelope ectodomains x C. gigas extracellular PRRs/TLRs/C1qDC/lectins/integrins
+    viral_chains: 20
+    host_chains: 160
+    planned_pairs: 3200
+    new_msas: 180
+    est_h200_h: 26.7
+    stage: designed
+    priming_goal: Soluble ectodomain antigens for hatchery seed bath priming
+  - id: A2
+    name: Secreted & Early Immunomodulators
+    category: biological
+    axis: Viral secreted + early uVar-divergent ORFs x C. gigas IFN-like/MyD88/RIG-I/STING/IRF2/JAK-STAT/RNAi
+    viral_chains: 24
+    host_chains: 130
+    planned_pairs: 3120
+    new_msas: 145
+    est_h200_h: 26.0
+    stage: designed
+    priming_goal: Broodstock TGIP & antiviral checkpoint modulation
+  - id: A3
+    name: Apoptosis & Ubiquitin Hijacking
+    category: biological
+    axis: Viral BIR/IAP (ORF42/87/99/106) + RING E3s x C. gigas caspases/Bcl-2/FADD/E2-ubiquitin
+    viral_chains: 15
+    host_chains: 110
+    planned_pairs: 1650
+    new_msas: 115
+    est_h200_h: 13.8
+    stage: designed
+    priming_goal: Internal specificity check + anti-apoptotic priming axis
+  - id: A4
+    name: uVar Virulence Divergence
+    category: biological
+    axis: uVar-divergent ORFs + capsid/protease x C. gigas poly(I:C)/TGIP priming-responsive effectors
+    viral_chains: 15
+    host_chains: 80
+    planned_pairs: 1200
+    new_msas: 60
+    est_h200_h: 10.0
+    stage: designed
+    priming_goal: Polymorphism sensitivity in uVar vs reference OsHV-1
+  - id: R1
+    name: Random Background Grid (48x40)
+    category: control
+    axis: 48 representative OsHV-1 chains x 40 random non-immune C. gigas chains
+    viral_chains: 48
+    host_chains: 40
+    planned_pairs: 1920
+    new_msas: 40
+    est_h200_h: 16.0
+    stage: designed
+    priming_goal: Empirical base rate + viral-chain-clustered bootstrap CI
+  - id: R2
+    name: Depth/Length-Matched Random
+    category: control
+    axis: Stratified random non-pathway pairs matched to A1-A4 MSA depth & complex length
+    viral_chains: 60
+    host_chains: 250
+    planned_pairs: 600
+    new_msas: 250
+    est_h200_h: 5.0
+    stage: designed
+    priming_goal: Control for annotation & MSA-depth confounding
+  - id: C
+    name: Shuffled Controls
+    category: control
+    axis: Viral chain residue-shuffled from A1-A3 pairs
+    viral_chains: 100
+    host_chains: 100
+    planned_pairs: 300
+    new_msas: 100
+    est_h200_h: 2.5
+    stage: designed
+    priming_goal: Secondary sanity check (PAE vs interface pLDDT separation)
+  - id: P
+    name: Positive PDB Benchmarks
+    category: benchmark
+    axis: Known viral-host, BIR-caspase, RING-E2, and PRR-ligand PDB complexes
+    viral_chains: 35
+    host_chains: 35
+    planned_pairs: 35
+    new_msas: 70
+    est_h200_h: 0.3
+    stage: designed
+    priming_goal: Empirical sensitivity & AUROC calibration
+
+open_decisions:
+  - Empirical H200 throughput from Phase 3 (slurm/03_benchmark_and_calibration.sbatch) determines whether all 12,025 pairs fit inside the 100 free srlab GPU-hours or require ~$12-$50 overage.
+  - Whether to split multi-domain C. gigas receptors >1,000 aa (e.g., giant TLRs and C1qDC arrays) at Pfam boundaries or truncate to extracellular LRR/ectodomain cassettes in A1.
+  - Which MSA-depth strata (<50, 50-500, >=500) require custom Malacoherpesviridae multi-isolate augmentation so isolated OsHV-1 ORFs are not penalized relative to conserved host proteins.
+  - Whether to include non-classically secreted OsHV-1 tegument/uncharacterized ORFs in A2 if Phase 0 shows high early-infection transcription.
+  - Which C. gigas poly(I:C) / TGIP RNA-seq BioProject expression matrix will serve as the Axis-3 priming filter in Phase 6.

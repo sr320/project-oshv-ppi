@@ -1,0 +1,74 @@
+#!/bin/bash
+#SBATCH --job-name=oshv_stage
+#SBATCH --account=srlab
+#SBATCH --partition=gpu-h200-mig
+#SBATCH --qos=normal
+#SBATCH --gpus=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=32G
+#SBATCH --time=02:00:00
+#SBATCH --output=logs/01_stage_%j.out
+
+set -euo pipefail
+
+REPO_ROOT="${SLURM_SUBMIT_DIR:-$(pwd)}"
+source "${REPO_ROOT}/config/tillicum.env"
+
+mkdir -p "${REPO_ROOT}/logs" "${REPO_ROOT}/data/raw" \
+         "${REPO_ROOT}/results/phase1_constructs" \
+         "${CONTAINER_DIR}" "${APPTAINER_CACHEDIR}" \
+         "${BOLTZ_CACHE_DIR}" "${MSA_DIR}" "${COFOLD_OUT_DIR}" "${TMP_WORK_DIR}"
+
+echo "[$(date)] Staging Boltz-2 ${BOLTZ_VERSION} container and C. gigas proteome..."
+echo "SCRATCH_DIR=${SCRATCH_DIR}"
+
+# 1. Build the Boltz-2 Apptainer image in node-local /tmp (never $HOME, never GPFS)
+#    Pinned by containers/boltz.def: base nvcr.io/nvidia/pytorch:24.10-py3 +
+#    pip install boltz==${BOLTZ_VERSION}. There is no published Boltz image to
+#    pull -- ghcr.io/jwohlwend/boltz does not exist -- so the version pin lives
+#    in the definition file and is verified below.
+module load apptainer 2>/dev/null || true
+SIF_PATH="${CONTAINER_DIR}/boltz_${BOLTZ_VERSION}.sif"
+BOLTZ_DEF="${REPO_ROOT}/containers/boltz.def"
+if [[ ! -f "${SIF_PATH}" ]]; then
+    [[ -f "${BOLTZ_DEF}" ]] || { echo "ERROR: missing ${BOLTZ_DEF}"; exit 1; }
+    BUILD_TMP="/tmp/boltz_build_${SLURM_JOB_ID:-$$}"
+    mkdir -p "${BUILD_TMP}"
+    export APPTAINER_TMPDIR="${BUILD_TMP}"
+    trap 'rm -rf "${BUILD_TMP}"' EXIT
+    echo "Building ${SIF_PATH} from ${BOLTZ_DEF} (APPTAINER_CACHEDIR=${APPTAINER_CACHEDIR})..."
+    apptainer build "${BUILD_TMP}/boltz_${BOLTZ_VERSION}.sif" "${BOLTZ_DEF}"
+    mv "${BUILD_TMP}/boltz_${BOLTZ_VERSION}.sif" "${SIF_PATH}"
+    rm -rf "${BUILD_TMP}"
+    trap - EXIT
+else
+    echo "Container already present: ${SIF_PATH}"
+fi
+
+# 1b. Verify the pin actually landed -- a silent version drift here invalidates
+#     every downstream calibration threshold carried over from caligus-ppi-v2.
+BUILT_VERSION="$(apptainer exec "${SIF_PATH}" python -c \
+    "import importlib.metadata as m; print(m.version('boltz'))" 2>/dev/null || echo "unknown")"
+echo "Container reports boltz==${BUILT_VERSION} (expected ${BOLTZ_VERSION})"
+if [[ "${BUILT_VERSION}" != "${BOLTZ_VERSION}" ]]; then
+    echo "ERROR: container boltz version mismatch; refusing to stage."
+    exit 1
+fi
+
+# 2. Fetch C. gigas (xbMagGiga1.1 / GCF_963853765.1) proteome & GFF3
+CG_DIR="${REPO_ROOT}/data/raw/cgigas_${CGIGAS_ACCESSION}"
+mkdir -p "${CG_DIR}"
+FTP_BASE="https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/963/853/765/GCF_963853765.1_xbMagGiga1.1"
+
+for fname in \
+    "GCF_963853765.1_xbMagGiga1.1_protein.faa.gz" \
+    "GCF_963853765.1_xbMagGiga1.1_genomic.gff.gz" \
+    "GCF_963853765.1_xbMagGiga1.1_feature_table.txt.gz"; do
+    if [[ ! -f "${CG_DIR}/${fname}" ]]; then
+        echo "Downloading ${fname}..."
+        wget -q -O "${CG_DIR}/${fname}.tmp" "${FTP_BASE}/${fname}"
+        mv "${CG_DIR}/${fname}.tmp" "${CG_DIR}/${fname}"
+    fi
+done
+
+echo "[$(date)] Phase 1 staging complete. Next: construct trimming & pair manifests -> sbatch slurm/02_generate_msas.sbatch"

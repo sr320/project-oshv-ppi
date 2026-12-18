@@ -1,0 +1,18 @@
+# Large computed outputs & intermediate caches (kept on /gpfs/scrubbed or gannet)
+results/
+data/raw/
+*.sif
+*.cif
+*.pdb
+*.npz
+*.a3m
+*.h5
+__pycache__/
+*.pyc
+.DS_Store
+
+# Keep lightweight committed snapshots and dashboard artifacts tracked
+!metadata/phase0_snapshot.json
+!metadata/results_snapshot/
+!site/index.html
+!site/data.json

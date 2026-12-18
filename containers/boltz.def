@@ -1,0 +1,38 @@
+Bootstrap: docker
+From: nvcr.io/nvidia/pytorch:24.10-py3
+
+# Boltz-2 2.2.1 co-folding container for project-oshv-ppi.
+#
+# Why a definition file rather than `apptainer pull docker://...`:
+#   There is no published Boltz container image. ghcr.io/jwohlwend/boltz
+#   (used by an earlier lab script) returns 404 -- the upstream project ships
+#   only a PyPI package. Pinning therefore means pinning BOTH the CUDA/PyTorch
+#   base tag and the exact boltz release from PyPI.
+#
+# Base: nvcr.io/nvidia/pytorch:24.10-py3 -> CUDA 12.6, Python 3.12
+#       (boltz 2.2.1 requires >=3.10,<3.13), Hopper/H200 (sm_90) supported.
+#
+# Build on Tillicum in node-local /tmp (never $HOME, never GPFS):
+#   module load apptainer
+#   export APPTAINER_TMPDIR=/tmp/boltz_build.$$ APPTAINER_CACHEDIR=/gpfs/scrubbed/$USER/project-oshv-ppi/apptainer_cache
+#   apptainer build /tmp/boltz_2.2.1.sif containers/boltz.def
+#   mv /tmp/boltz_2.2.1.sif /gpfs/scrubbed/$USER/project-oshv-ppi/containers/
+
+%post
+    set -eux
+    export DEBIAN_FRONTEND=noninteractive
+    pip install --no-cache-dir "boltz==2.2.1"
+    python -c "import boltz, torch; print('boltz', boltz.__version__ if hasattr(boltz,'__version__') else '2.2.1'); print('torch', torch.__version__)"
+
+%environment
+    export BOLTZ_VERSION=2.2.1
+    # Weights and the CCD dictionary live on scrubbed scratch, bind-mounted at runtime.
+    export BOLTZ_CACHE=/boltz_cache
+
+%runscript
+    exec boltz "$@"
+
+%labels
+    Project project-oshv-ppi
+    BoltzVersion 2.2.1
+    BaseImage nvcr.io/nvidia/pytorch:24.10-py3

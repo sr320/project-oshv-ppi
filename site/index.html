@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project OsHV-PPI</title>
+<meta name="description" content="Progress and findings of Project OsHV-PPI: calibrated Boltz-2 structural interaction screen between OsHV-1 and Crassostrea gigas on UW Hyak Tillicum H200 GPUs for seed and broodstock immune priming.">
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f6f5f2;
+    --surface-1: #fcfcfb;
+    --border: #e3e1db;
+    --text-primary: #191919;
+    --text-secondary: #52514e;
+    --text-muted: #77756f;
+    --track: #e6e4de;
+    --fill: #257de0;
+    --fill-current: #184f95;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --series-3: #00b894;
+    --done: #008a17;
+    --link: #1c5cab;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface-0: #121211;
+      --surface-1: #1a1a19;
+      --border: #2e2e2c;
+      --text-primary: #efefef;
+      --text-secondary: #c3c2b7;
+      --text-muted: #9a988f;
+      --track: #383835;
+      --fill: #338ced;
+      --fill-current: #86b6ef;
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --series-3: #00a888;
+      --done: #0aac23;
+      --link: #86b6ef;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-0: #121211;
+    --surface-1: #1a1a19;
+    --border: #2e2e2c;
+    --text-primary: #efefef;
+    --text-secondary: #c3c2b7;
+    --text-muted: #9a988f;
+    --track: #383835;
+    --fill: #338ced;
+    --fill-current: #86b6ef;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --done: #0aac23;
+    --link: #86b6ef;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--surface-0);
+    color: var(--text-primary);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--link); }
+  main { max-width: 1120px; margin: 0 auto; padding: 32px 16px 64px; }
+  header h1 { margin: 0; font-size: 28px; letter-spacing: -0.01em; }
+  header p { margin: 4px 0 0; color: var(--text-secondary); }
+  header .tagline { margin: 6px 0 0; font-size: 18px; font-style: italic; color: var(--text-primary); }
+  header .nav-links { margin-top: 10px; font-size: 14px; }
+  .updated { font-size: 13px; color: var(--text-muted); margin-top: 10px; }
+  .warn { margin-top: 12px; font-size: 13px; color: var(--text-secondary); }
+  section { margin-top: 32px; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  .lede { margin: 0 0 12px; color: var(--text-secondary); font-size: 14px; max-width: 820px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin-top: 24px; }
+  .tile { padding: 16px; min-width: 0; }
+  .tile .label { font-size: 13px; color: var(--text-secondary); }
+  .tile .value { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .sub { font-size: 13px; color: var(--text-muted); }
+  @media (max-width: 420px) {
+    .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tile { padding: 12px; }
+    .tile .value { font-size: 24px; }
+  }
+  .phases { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .phase { padding: 14px 16px; min-width: 0; }
+  .phase .top { display: flex; align-items: baseline; gap: 8px; }
+  .phase .num { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .phase h3 { margin: 0; font-size: 15px; }
+  .phase .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+  .phase .status .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--track); flex: none; }
+  .phase.in_progress .dot { border-color: var(--fill); background: var(--fill); }
+  .phase.done .dot { border-color: var(--done); background: var(--done); }
+  .phase.in_progress { border-color: var(--fill); }
+  .phase p { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; white-space: nowrap; }
+  th { font-size: 12px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .acc { font-weight: 600; }
+  .subtext { font-size: 12px; color: var(--text-muted); }
+  .note { font-size: 12px; color: var(--text-muted); white-space: normal; min-width: 200px; max-width: 340px; }
+  .muted { color: var(--text-muted); }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 11px; border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; color: var(--text-secondary); }
+  .tag.bio { border-color: var(--series-1); color: var(--text-primary); }
+  .tag.ctrl { border-color: var(--series-2); color: var(--text-primary); }
+  .tag.bench { border-color: var(--series-3); color: var(--text-primary); }
+  .tag.div { border-color: var(--series-2); color: var(--text-primary); }
+  .track { display: flex; gap: 2px; width: 128px; }
+  .track span { flex: 1; height: 9px; background: var(--track); }
+  .track span:first-child { border-radius: 4px 0 0 4px; }
+  .track span:last-child { border-radius: 0 4px 4px 0; }
+  .track span.on { background: var(--fill); }
+  .track span.now { background: var(--fill-current); }
+  .track.done span.on, .track.done span.now { background: var(--done); }
+  .stage-cell { display: flex; align-items: center; gap: 8px; cursor: default; }
+  .stage-name { font-size: 12px; color: var(--text-secondary); }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 820px) { .charts { grid-template-columns: 1fr; } }
+  .chart { padding: 16px; min-width: 0; }
+  .chart h3 { margin: 0; font-size: 14px; }
+  .chart .sub { font-size: 12px; color: var(--text-muted); margin: 2px 0 10px; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart .grid { stroke: var(--border); stroke-width: 1; }
+  .chart .axis { fill: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .chart .lbl { fill: var(--text-primary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .s1 { fill: var(--series-1); }
+  .s2 { fill: var(--series-2); }
+  .s3 { fill: var(--series-3); }
+  .s0 { fill: var(--track); }
+  .hoverable:hover { opacity: 0.78; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--text-secondary); margin: 0 0 10px; padding: 0; list-style: none; }
+  .legend li { display: flex; align-items: center; gap: 6px; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+  .sw.a { background: var(--series-1); }
+  .sw.b { background: var(--series-2); }
+  .sw.c { background: var(--series-3); }
+  details { margin-top: 12px; font-size: 13px; color: var(--text-secondary); }
+  summary { cursor: pointer; color: var(--link); width: fit-content; }
+  details table { margin-top: 8px; }
+  details td, details th { padding: 6px 10px; }
+  .pending { padding: 14px 16px; font-size: 14px; color: var(--text-secondary); }
+  .watch { padding: 14px 16px; }
+  .watch ul, .decisions ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; color: var(--text-secondary); }
+  .watch .head { font-weight: 600; color: var(--text-primary); }
+  .ok { color: var(--done); font-weight: 600; }
+  .decisions { padding: 14px 16px; }
+  .rule-box { padding: 14px 16px; margin-bottom: 12px; font-size: 14px; color: var(--text-secondary); }
+  .rule-box b { color: var(--text-primary); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .controls input { flex: 1 1 240px; min-width: 0; font: inherit; font-size: 14px; padding: 7px 10px;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: var(--text-primary); }
+  .pill-btn { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); }
+  .pill-btn.active { border-color: var(--fill); color: var(--text-primary); font-weight: 600; }
+  th.sort { cursor: pointer; user-select: none; }
+  th.sort[aria-sort="descending"]::after { content: " ↓"; }
+  th.sort[aria-sort="ascending"]::after { content: " ↑"; }
+  .tip {
+    position: fixed; pointer-events: none; z-index: 10; max-width: 300px;
+    background: var(--surface-1); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); display: none;
+  }
+  .tip b { display: block; margin-bottom: 2px; }
+  footer { margin-top: 40px; font-size: 13px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Project OsHV-PPI</h1>
+    <p class="tagline">Measuring the denominator before priming the oyster.</p>
+    <p>Calibrated Boltz-2 structural interaction screen between Ostreid herpesvirus 1 (RefSeq &amp; µVar)
+      and <i>Crassostrea gigas</i> on UW Hyak Tillicum H200 GPUs, targeting seed bath antigens and
+      broodstock trans-generational immune priming (TGIP) checkpoints.</p>
+    <div class="updated" id="updated">Loading…</div>
+    <div class="warn" id="warn" hidden></div>
+    <p class="nav-links">
+      Jump to: <a href="#h-phases">Phases</a> · <a href="#h-arms">Campaign arms</a> ·
+      <a href="#h-viral">OsHV-1 proteome</a> · <a href="#h-calib">Calibration &amp; stability</a> ·
+      <a href="#h-targets">Priming targets</a> · <a href="#h-dec">Open decisions</a>
+    </p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <section aria-labelledby="h-phases">
+    <h2 id="h-phases">Phases</h2>
+    <p class="lede">Phase 0 runs locally from NCBI E-utilities; Phases 1–5 execute on UW Hyak Tillicum
+      (NVIDIA H200 141 GB HBM3, 100 free GPU-h on <code>srlab</code>); Phase 6 bands 3/3 seed-stable
+      hits across four priming axes.</p>
+    <div class="phases" id="phases"></div>
+  </section>
+
+  <section aria-labelledby="h-arms">
+    <h2 id="h-arms">Campaign arms &amp; progress</h2>
+    <p class="lede">Four mechanistically matched biological arms (A1–A4) paired with a low-MSA random
+      background grid (R1), depth-matched randoms (R2), shuffled controls (C), and PDB benchmarks (P),
+      adapting the <code>101-caligus-ppi-v2</code> design.</p>
+    <div class="charts" style="margin-bottom:12px">
+      <div class="card chart">
+        <h3>Planned Boltz-2 seed-1 pairs</h3>
+        <p class="sub">12,025 seed-1 pairs across 8 arms (~100.3 H200-h) plus ~1,300 seed 2–3 replication runs.</p>
+        <div id="arm-alloc-svg"></div>
+      </div>
+      <div class="card chart" id="arm-enrichment"></div>
+    </div>
+    <div class="card scroll">
+      <table id="arms">
+        <thead>
+          <tr>
+            <th>Arm</th><th>Class</th><th class="num">Pairs</th><th class="num">New MSAs</th>
+            <th class="num">Est. H200-h</th><th>Stage</th><th class="num">Hits (Rate)</th>
+            <th class="num">95% Cluster CI</th><th>Priming / Calibration Role</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-viral">
+    <h2 id="h-viral">OsHV-1 proteome &amp; construct triage</h2>
+    <p class="lede" id="viral-lede"></p>
+    <div class="charts">
+      <div class="card chart">
+        <h3>Unique µVarA ORFs by functional class</h3>
+        <p class="sub">Terminal repeats collapsed; functional annotations transferred from NC_005881.2 onto KY242785.1.</p>
+        <ul class="legend">
+          <li><span class="sw a"></span>Biological arms (A1–A3)</li>
+          <li><span class="sw c"></span>Core / dark-matter (A2/A4)</li>
+        </ul>
+        <div id="class-svg"></div>
+      </div>
+      <div class="card chart">
+        <h3>Viral ORF length &amp; µVar divergence</h3>
+        <p class="sub">Each length band split by whether the µVarA ORF diverges from RefSeq (&lt;100% identity or unique) or is 100% conserved.</p>
+        <ul class="legend">
+          <li><span class="sw b"></span>µVar-divergent / unique</li>
+          <li><span class="sw a"></span>100% conserved vs RefSeq</li>
+        </ul>
+        <div id="len-svg"></div>
+        <details>
+          <summary>Table view</summary>
+          <div class="scroll">
+            <table id="len-table">
+              <thead><tr><th>Length (aa)</th><th class="num">µVar divergent</th><th class="num">Conserved</th><th class="num">Unique ORFs</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </div>
+    <details>
+      <summary id="priority-summary">Priority viral ORFs mapped to Arms A1–A4</summary>
+      <div class="card scroll" style="margin-top:8px">
+        <table id="priority-orfs">
+          <thead>
+            <tr>
+              <th>Protein</th><th>ORF</th><th class="num">Length</th><th>Class</th>
+              <th>Arm</th><th>µVar vs RefSeq</th><th class="note">Annotation</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section aria-labelledby="h-calib">
+    <h2 id="h-calib">Calibration, MSA depth &amp; seed replication</h2>
+    <p class="lede">Thresholds are calibrated against depth-matched random pairs rather than raw or
+      shuffled nulls, avoiding the MSA-depth confound identified in <code>101-caligus-ppi-v2</code>.</p>
+    <div class="card rule-box">
+      <b>Prior call rule (carried from 101-caligus-ppi-v2):</b>
+      <code>ipSAE ≥ 0.7007 AND interface pLDDT ≥ 78.39</code> (re-derived at 5% &amp; 1% FPR against depth-stratified
+      OsHV-1 × <i>C. gigas</i> nulls). <b>Buried surface area (BSA) is never thresholded</b> (anti-predictive,
+      AUROC 0.351); <code>pDockQ</code> is descriptive only; <code>C</code> shuffled controls are secondary only.
+    </div>
+    <div class="charts">
+      <div class="card chart" id="calib-panel"></div>
+      <div class="card chart" id="msa-panel"></div>
+    </div>
+    <div id="rep-panel" style="margin-top:12px"></div>
+  </section>
+
+  <section aria-labelledby="h-targets">
+    <h2 id="h-targets">Priming target shortlist (Seed bath vs Broodstock TGIP)</h2>
+    <p class="lede">Candidates surviving 3/3 diffusion seeds are banded across four axes: structural score
+      &amp; seed stability, early OsHV-1 expression &amp; µVar conservation, host priming/tissue expression,
+      and soluble construct expressibility.</p>
+    <div id="cand-panel"></div>
+  </section>
+
+  <section aria-labelledby="h-sources">
+    <h2 id="h-sources">Input data</h2>
+    <p class="lede">Checked live on every build.</p>
+    <div class="card watch" id="sources"></div>
+  </section>
+
+  <section aria-labelledby="h-dec">
+    <h2 id="h-dec">Open decisions</h2>
+    <div class="card decisions" id="decisions"></div>
+  </section>
+
+  <footer>
+    Built from the repository by <code>scripts/build_dashboard.py</code> on every push to
+    <code>main</code> and every three hours.
+    <span id="links"></span>
+  </footer>
+</main>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+<script>
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n, d = 0) => n == null || n === "" || isNaN(n) ? "—" : Number(n).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+
+  let data;
+  try {
+    const res = await fetch("data.json", { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    data = await res.json();
+  } catch (e) {
+    $("updated").textContent = "Could not load data.json. Run scripts/build_dashboard.py and serve this folder.";
+    return;
+  }
+
+  const tip = $("tip");
+  function bindTip(root) {
+    root.querySelectorAll("[data-tip]").forEach((el) => {
+      el.classList.add("hoverable");
+      const show = (ev) => {
+        tip.innerHTML = el.getAttribute("data-tip");
+        tip.style.display = "block";
+        const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+        let x = ev.clientX + pad, y = ev.clientY + pad;
+        if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
+        if (y + h > innerHeight - 8) y = ev.clientY - h - pad;
+        tip.style.left = x + "px"; tip.style.top = y + "px";
+      };
+      el.addEventListener("mouseenter", show);
+      el.addEventListener("mousemove", show);
+      el.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+    });
+  }
+
+  const when = new Date(data.generated_at);
+  $("updated").innerHTML = `Updated ${esc(when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}` +
+    (data.commit ? ` from <a href="${esc(data.repo_url)}/commit/${esc(data.commit)}">${esc(data.commit)}</a>` : "") +
+    ` · Boltz-2 ${esc(data.compute.boltz_version)} on ${esc(data.compute.cluster)} (${esc(data.compute.partition)})`;
+
+  if (!data.gannet_available && data.totals.phases_done > 1) {
+    $("warn").hidden = false;
+    $("warn").textContent = "Results on gannet could not be read on this build; downstream sections show the last committed snapshot, if any.";
+  }
+
+  const P0 = data.phase0;
+  const V = P0 ? P0.viral : null;
+  const H = P0 ? P0.host : null;
+  const t = data.totals;
+  const overageUsd = Math.max(0, t.est_total_h200_h - data.compute.free_gpu_hours) * data.compute.rate_usd_per_gpu_h;
+
+  const tiles = [
+    {
+      label: "OsHV-1 µVar ORFs",
+      value: V ? fmt(V.uvar_unique_orfs) : "—",
+      sub: V ? `from ${fmt(V.uvar_total_cds)} CDS · ${fmt(V.uvar_divergent + V.uvar_unique_no_refseq)} divergent` : "",
+    },
+    {
+      label: "C. gigas proteome",
+      value: H ? fmt(H.protein_coding_genes) : "—",
+      sub: H ? `${esc(H.assembly_name)} · ${fmt(H.busco_complete_pct, 1)}% BUSCO` : "",
+    },
+    {
+      label: "Planned seed-1 pairs",
+      value: fmt(t.planned_seed1_pairs),
+      sub: `+ ~${fmt(t.planned_replication_runs)} seed 2–3 runs · ${fmt(t.planned_new_msas)} MSAs`,
+    },
+    {
+      label: "Tillicum budget",
+      value: `${fmt(t.est_total_h200_h, 0)} H200-h`,
+      sub: `${fmt(data.compute.free_gpu_hours)} free on srlab · ~$${fmt(overageUsd, 0)} est. overage`,
+    },
+    {
+      label: "Seed-stable hits",
+      value: t.seed_stable_hits != null ? fmt(t.seed_stable_hits) : "—",
+      sub: t.seed_stable_hits != null ? "3/3 diffusion seeds" : "pending Phase 5 replication",
+    },
+    {
+      label: "Phases done",
+      value: `${fmt(t.phases_done)} of ${fmt(t.phases)}`,
+      sub: t.in_progress.length ? `now: ${esc(t.in_progress.join(", "))}` : "Phase 0 complete; ready for Tillicum",
+    },
+  ];
+  $("tiles").innerHTML = tiles.map((x) =>
+    `<div class="card tile"><div class="label">${esc(x.label)}</div><div class="value">${x.value}</div><div class="sub">${x.sub}</div></div>`
+  ).join("");
+
+  const pLabel = { done: "Done", in_progress: "In progress", not_started: "Not started" };
+  $("phases").innerHTML = data.phases.map((p) =>
+    `<div class="card phase ${esc(p.status)}"><div class="top"><span class="num">${esc(p.id)}</span><h3>${esc(p.title)}</h3></div>` +
+    `<div class="status"><span class="dot"></span>${esc(pLabel[p.status] || p.status)}</div><p>${esc(p.note)}</p></div>`
+  ).join("");
+
+  // --- Campaign arms ---
+  const arms = data.arms || [];
+  const stages = data.stages || [];
+  const maxPairs = Math.max(...arms.map((a) => a.planned_pairs || 0), 1);
+  const bw = 560, rowH = 34;
+  $("arm-alloc-svg").innerHTML = `<svg viewBox="0 0 ${bw} ${arms.length * rowH + 6}" role="img" aria-label="Planned pairs per campaign arm">` +
+    arms.map((a, i) => {
+      const y = i * rowH + 4;
+      const w = Math.max(3, (bw - 170) * a.planned_pairs / maxPairs);
+      const cls = a.category === "biological" ? "s1" : a.category === "control" ? "s2" : "s3";
+      return `<text class="lbl" x="0" y="${y + 15}">${esc(a.id)}</text>` +
+        `<rect class="${cls}" x="36" y="${y + 4}" width="${w.toFixed(1)}" height="14" rx="4" ` +
+        `data-tip="<b>${esc(a.id)} · ${esc(a.name)}</b>${fmt(a.planned_pairs)} pairs · ${fmt(a.new_msas)} new MSAs · ~${fmt(a.est_h200_h, 1)} H200-h<br>${esc(a.axis)}"></rect>` +
+        `<text class="axis" x="${(44 + w).toFixed(1)}" y="${y + 15}">${fmt(a.planned_pairs)} · ~${fmt(a.est_h200_h, 1)} h</text>`;
+    }).join("") + `</svg>`;
+
+  const hasRates = arms.some((a) => a.rate_pct != null);
+  if (!hasRates) {
+    $("arm-enrichment").innerHTML = `<h3>Pass rates &amp; enrichment over R1</h3>` +
+      `<p class="sub">Fills automatically once <code>results/phase5_calibration/arm_rates.tsv</code> is written.</p>` +
+      `<div class="pending" style="padding:12px 0 0">Awaiting Boltz-2 seed-1 runs on Tillicum. In <code>101-caligus-ppi-v2</code>, ` +
+      `the class-matched inhibitor arm (F1) reached 5.07% against a 0.049% random grid (103× enrichment).</div>`;
+  } else {
+    const maxR = Math.max(...arms.map((a) => a.rate_pct || 0), 0.1);
+    $("arm-enrichment").innerHTML = `<h3>Pass rates &amp; enrichment over R1</h3>` +
+      `<p class="sub">Seed-1 pass rate (%) under calibrated dual-metric gate.</p>` +
+      `<svg viewBox="0 0 ${bw} ${arms.length * rowH + 6}" role="img" aria-label="Arm pass rates">` +
+      arms.map((a, i) => {
+        const y = i * rowH + 4;
+        const r = a.rate_pct || 0;
+        const w = Math.max(2, (bw - 170) * r / maxR);
+        const cls = a.category === "biological" ? "s1" : a.category === "control" ? "s2" : "s3";
+        return `<text class="lbl" x="0" y="${y + 15}">${esc(a.id)}</text>` +
+          `<rect class="${cls}" x="36" y="${y + 4}" width="${w.toFixed(1)}" height="14" rx="4" ` +
+          `data-tip="<b>${esc(a.id)}</b>${fmt(a.hits)} / ${fmt(a.runs)} (${fmt(r, 2)}%)"></rect>` +
+          `<text class="axis" x="${(44 + w).toFixed(1)}" y="${y + 15}">${fmt(r, 2)}%</text>`;
+      }).join("") + `</svg>`;
+  }
+
+  $("arms").querySelector("tbody").innerHTML = arms.map((a) => {
+    const idx = a.stage_index ?? 0;
+    const done = a.stage === "replicated";
+    const segs = stages.map((_, k) => `<span class="${k < idx ? "on" : k === idx ? "now" : ""}"></span>`).join("");
+    const tipLines = stages.map((st, k) => `${k < idx ? "●" : k === idx ? "◉" : "○"} ${esc(st.id)}: ${esc(st.label)}`).join("<br>");
+    const clsTag = a.category === "biological" ? "bio" : a.category === "control" ? "ctrl" : "bench";
+    const hitsCell = a.hits != null ? `${fmt(a.hits)} (${fmt(a.rate_pct, 2)}%)` : `<span class="muted">—</span>`;
+    const ciCell = (a.ci_lo != null && a.ci_hi != null) ? `${fmt(a.ci_lo, 2)}–${fmt(a.ci_hi, 2)}%` : `<span class="muted">—</span>`;
+    return `<tr>
+      <td><div class="acc">${esc(a.id)} · ${esc(a.name)}</div><div class="subtext">${esc(a.axis)}</div></td>
+      <td><span class="tag ${clsTag}">${esc(a.category)}</span></td>
+      <td class="num">${fmt(a.planned_pairs)}</td>
+      <td class="num">${fmt(a.new_msas)}</td>
+      <td class="num">${fmt(a.est_h200_h, 1)}</td>
+      <td><div class="stage-cell" data-tip="<b>${esc(a.id)}</b>${tipLines}"><div class="track${done ? " done" : ""}" aria-hidden="true">${segs}</div><span class="stage-name">${esc(a.stage)}</span></div></td>
+      <td class="num">${hitsCell}</td>
+      <td class="num">${ciCell}</td>
+      <td class="note">${esc(a.priming_goal)}</td>
+    </tr>`;
+  }).join("");
+
+  // --- Phase 0 Viral Proteome ---
+  if (P0 && V && H) {
+    $("viral-lede").innerHTML =
+      `OsHV-1 µVarA (<code>${esc(V.uvar_accession)}</code>) encodes ${fmt(V.uvar_total_cds)} CDS collapsing to ` +
+      `<b>${fmt(V.uvar_unique_orfs)} unique proteins</b> after terminal-repeat deduplication (` +
+      `${fmt(V.uvar_exact_refseq)} identical to RefSeq <code>${esc(V.refseq_accession)}</code>, ` +
+      `${fmt(V.uvar_divergent)} divergent, ${fmt(V.uvar_unique_no_refseq)} µVar-unique; max ${fmt(V.max_orf_aa)} aa). ` +
+      `Host partner space draws from <i>${esc(H.organism)}</i> (<code>${esc(H.accession)}</code>, ` +
+      `${fmt(H.protein_coding_genes)} protein-coding genes).` +
+      (P0.from_snapshot ? " (From committed Phase 0 snapshot.)" : "");
+
+    const cb = P0.class_breakdown || [];
+    const maxC = Math.max(...cb.map((x) => x.n), 1);
+    const chRow = 42;
+    $("class-svg").innerHTML = `<svg viewBox="0 0 ${bw} ${cb.length * chRow + 8}" role="img" aria-label="Unique OsHV-1 ORFs by functional class">` +
+      cb.map((x, i) => {
+        const y = i * chRow + 4;
+        const w = Math.max(4, (bw - 140) * x.n / maxC);
+        const cls = ["membrane_envelope", "secreted", "iap_bir", "ring_zinc"].includes(x.id) ? "s1" : "s3";
+        return `<text class="lbl" x="0" y="${y + 12}">${esc(x.label)} (${esc(x.arm)})</text>` +
+          `<rect class="${cls}" x="0" y="${y + 18}" width="${w.toFixed(1)}" height="14" rx="4" ` +
+          `data-tip="<b>${esc(x.label)}</b>${fmt(x.n)} unique ORFs · ${fmt(x.divergent_or_unique)} µVar-divergent<br>${esc(x.note)}"></rect>` +
+          `<text class="axis" x="${(w + 8).toFixed(1)}" y="${y + 29}">${fmt(x.n)} (${fmt(x.divergent_or_unique)} div.)</text>`;
+      }).join("") + `</svg>`;
+
+    const LH = P0.length_hist || [];
+    const cw = 560, ch = 200, pad = { l: 38, r: 8, t: 8, b: 28 };
+    const maxH = Math.max(...LH.map((b) => b.total), 1);
+    const iw = cw - pad.l - pad.r, ih = ch - pad.t - pad.b;
+    const bwid = iw / LH.length - 10;
+    const ticks = [0, Math.round(maxH / 2), maxH];
+    $("len-svg").innerHTML = `<svg viewBox="0 0 ${cw} ${ch}" role="img" aria-label="OsHV-1 ORF length distribution">` +
+      ticks.map((v) => {
+        const y = pad.t + ih - ih * v / maxH;
+        return `<line class="grid" x1="${pad.l}" y1="${y.toFixed(1)}" x2="${cw - pad.r}" y2="${y.toFixed(1)}"></line>` +
+          `<text class="axis" x="${pad.l - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end">${fmt(v)}</text>`;
+      }).join("") +
+      LH.map((b, i) => {
+        const x = pad.l + i * (iw / LH.length) + 5;
+        const hTot = ih * b.total / maxH, hDiv = ih * b.divergent / maxH;
+        const hCons = Math.max(0, hTot - hDiv - (b.conserved && b.divergent ? 2 : 0));
+        const yDiv = pad.t + ih - hDiv;
+        return (b.conserved ? `<rect class="s1" x="${x.toFixed(1)}" y="${(yDiv - (b.divergent ? 2 : 0) - hCons).toFixed(1)}" width="${bwid.toFixed(1)}" height="${hCons.toFixed(1)}" rx="4" ` +
+            `data-tip="<b>${esc(b.label)} aa</b>${fmt(b.conserved)} conserved vs RefSeq"></rect>` : "") +
+          (b.divergent ? `<rect class="s2" x="${x.toFixed(1)}" y="${yDiv.toFixed(1)}" width="${bwid.toFixed(1)}" height="${hDiv.toFixed(1)}" rx="4" ` +
+            `data-tip="<b>${esc(b.label)} aa</b>${fmt(b.divergent)} µVar-divergent / unique<br>${fmt(b.total)} total in band"></rect>` : "") +
+          `<text class="axis" x="${(x + bwid / 2).toFixed(1)}" y="${ch - 8}" text-anchor="middle">${esc(b.label)}</text>`;
+      }).join("") + `</svg>`;
+
+    $("len-table").querySelector("tbody").innerHTML = LH.map((b) =>
+      `<tr><td>${esc(b.label)}</td><td class="num">${fmt(b.divergent)}</td><td class="num">${fmt(b.conserved)}</td><td class="num">${fmt(b.total)}</td></tr>`
+    ).join("");
+
+    const porfs = P0.priority_orfs || [];
+    $("priority-summary").textContent = `Priority viral ORFs mapped to Arms A1–A4 (${fmt(porfs.length)} unique chains)`;
+    $("priority-orfs").querySelector("tbody").innerHTML = porfs.map((r) => {
+      const divTag = r.uvar_status === "exact_refseq"
+        ? `<span class="tag">100% RefSeq</span>`
+        : r.uvar_status === "uvar_unique"
+        ? `<span class="tag div">µVar unique</span>`
+        : `<span class="tag div">${fmt(r.pct_identity_vs_refseq, 1)}% id</span>`;
+      return `<tr>
+        <td class="acc"><a href="https://www.ncbi.nlm.nih.gov/protein/${esc(r.protein_id)}">${esc(r.protein_id)}</a></td>
+        <td>${esc(r.orf_label)}${r.copy_count > 1 ? ` <span class="subtext">(×${r.copy_count})</span>` : ""}</td>
+        <td class="num">${fmt(r.length_aa)} aa</td>
+        <td>${esc(r.functional_class.replace(/_/g, " "))}</td>
+        <td><span class="tag bio">${esc(r.assigned_arm)}</span></td>
+        <td>${divTag}</td>
+        <td class="note">${esc(r.annotation)}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  // --- Calibration, MSA depth, Replication ---
+  const cal = data.calibration;
+  $("calib-panel").innerHTML = !cal
+    ? `<h3>Structural calibration (AUROC &amp; FPR)</h3><p class="sub">Fills once <code>results/phase5_calibration/structural_calibration.tsv</code> exists.</p>` +
+      `<div class="pending" style="padding:12px 0 0">Awaiting Phase 3/5 positive (P) vs depth-matched R1/R2 &amp; shuffled (C) benchmarks.</div>`
+    : `<h3>Structural calibration (${esc(cal.where)})</h3><p class="sub">Thresholds derived against depth-matched random pairs.</p>` +
+      `<div class="scroll"><table><thead><tr><th>Metric</th><th class="num">FPR</th><th class="num">Cutoff</th><th class="num">Sens</th><th class="num">AUROC (depth)</th><th class="num">AUROC (shuf)</th></tr></thead><tbody>` +
+      cal.rows.map((r) => `<tr><td class="acc">${esc(r.metric)}</td><td class="num">${fmt(r.target_fpr, 2)}</td><td class="num">${fmt(r.threshold, 3)}</td>` +
+        `<td class="num">${fmt(r.sens_pos, 3)}</td><td class="num">${fmt(r.auroc_depth, 3)}</td><td class="num">${fmt(r.auroc_shuffled, 3)}</td></tr>`).join("") +
+      `</tbody></table></div>`;
+
+  const msa = data.msa_depth;
+  $("msa-panel").innerHTML = !msa
+    ? `<h3>MSA depth stratification</h3><p class="sub">Fills once <code>results/phase2_msas/msa_depth.tsv</code> exists.</p>` +
+      `<div class="pending" style="padding:12px 0 0">Tracks viral vs host MSA depth across <code>&lt;50</code>, <code>50–500</code>, and <code>≥500</code> strata to prevent depth-confounded enrichment calls.</div>`
+    : `<h3>MSA depth across ${fmt(msa.n_chains)} chains</h3><p class="sub">Median viral depth: ${fmt(msa.median_viral)} · median host depth: ${fmt(msa.median_host)}</p>` +
+      `<div class="scroll"><table><thead><tr><th>Depth stratum</th><th class="num">Chains</th></tr></thead><tbody>` +
+      msa.strata.map((s) => `<tr><td>${esc(s.label)}</td><td class="num">${fmt(s.n)}</td></tr>`).join("") +
+      `</tbody></table></div>`;
+
+  const rep = data.replication;
+  $("rep-panel").innerHTML = !rep
+    ? `<div class="card pending">No seed 2–3 replication run yet. Appears once <code>results/phase5_replication/replication_set.tsv</code> is written.</div>`
+    : `<div class="card watch"><div class="head">Seed replication (${fmt(rep.n_runs)} runs across seeds 2–3)</div><ul>` +
+      `<li><b>Seed-1 hits (${fmt(rep.n_hits)}):</b> ${fmt(rep.hits_3of3)} pass 3/3 seeds, ${fmt(rep.hits_2of3)} pass 2/3, ${fmt(rep.hits_1of3)} pass 1/3.</li>` +
+      `<li><b>Arm-matched non-hits (${fmt(rep.n_non_hits)}):</b> ${fmt(rep.non_hits_promoted)} promoted at seeds 2–3.</li></ul></div>`;
+
+  // --- Interactive Priming Target Table ---
+  const cands = data.candidates;
+  if (!cands || !cands.rows.length) {
+    $("cand-panel").innerHTML = `<div class="card pending">No priming candidates ranked yet. Appears once Phase 6 writes ` +
+      `<code>results/phase6_triage/priming_candidates.tsv</code> (banded by structure/seeds, OsHV-1 early kinetics/µVar, host priming RNA-seq, and soluble expressibility).</div>`;
+  } else {
+    $("cand-panel").innerHTML = `<div class="card" style="padding:16px">
+      <div class="controls">
+        <input type="search" id="cand-q" placeholder="Search ORF, gene, arm, or rationale…">
+        <button class="pill-btn active" data-mod="all">All (${fmt(cands.rows.length)})</button>
+        <button class="pill-btn" data-mod="seed_bath">Seed bath</button>
+        <button class="pill-btn" data-mod="broodstock_tgip">Broodstock TGIP</button>
+        <button class="pill-btn" data-mod="seeds3">3/3 seeds only</button>
+      </div>
+      <div class="scroll"><table id="cand-tbl"><thead><tr>
+        <th class="sort" data-k="band">Band</th>
+        <th class="sort" data-k="modality">Modality</th>
+        <th class="sort" data-k="arm">Arm</th>
+        <th class="sort" data-k="viral_orf">Viral ORF</th>
+        <th class="sort" data-k="host_gene">Host Partner</th>
+        <th class="sort num" data-k="ipsae">ipSAE</th>
+        <th class="sort num" data-k="if_plddt">if_pLDDT</th>
+        <th class="sort num" data-k="seeds_passed">Seeds</th>
+        <th class="note">Rationale</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>`;
+
+    let mod = "all", sortK = "ipsae", sortD = -1;
+    const renderCands = () => {
+      const q = ($("cand-q").value || "").trim().toLowerCase();
+      let rows = cands.rows.filter((r) => {
+        if (mod === "seed_bath" && r.modality !== "seed_bath") return false;
+        if (mod === "broodstock_tgip" && r.modality !== "broodstock_tgip") return false;
+        if (mod === "seeds3" && r.seeds_passed < 3) return false;
+        if (q) {
+          const hay = `${r.viral_orf} ${r.viral_protein} ${r.host_gene} ${r.host_protein} ${r.arm} ${r.rationale}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      rows.sort((a, b) => {
+        const x = a[sortK], y = b[sortK];
+        if (x == null && y == null) return 0;
+        if (x == null) return 1;
+        if (y == null) return -1;
+        return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * sortD;
+      });
+      const tbody = $("cand-tbl").querySelector("tbody");
+      tbody.innerHTML = rows.slice(0, 100).map((r) => `<tr>
+        <td><span class="tag bio">${esc(r.band)}</span></td>
+        <td>${esc(r.modality.replace(/_/g, " "))}</td>
+        <td>${esc(r.arm)}</td>
+        <td class="acc">${esc(r.viral_orf)} <span class="subtext">${esc(r.viral_protein)}</span></td>
+        <td>${esc(r.host_gene)} <span class="subtext">${esc(r.host_protein)}</span></td>
+        <td class="num">${fmt(r.ipsae, 3)}</td>
+        <td class="num">${fmt(r.if_plddt, 1)}</td>
+        <td class="num">${fmt(r.seeds_passed)}/3</td>
+        <td class="note">${esc(r.rationale)}</td>
+      </tr>`).join("");
+      $("cand-tbl").querySelectorAll("th.sort").forEach((th) => {
+        th.setAttribute("aria-sort", th.dataset.k === sortK ? (sortD < 0 ? "descending" : "ascending") : "none");
+      });
+    };
+    $("cand-q").addEventListener("input", renderCands);
+    $("cand-panel").querySelectorAll(".pill-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        $("cand-panel").querySelectorAll(".pill-btn").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        mod = b.dataset.mod;
+        renderCands();
+      });
+    });
+    $("cand-tbl").querySelectorAll("th.sort").forEach((th) => {
+      th.addEventListener("click", () => {
+        const k = th.dataset.k;
+        if (sortK === k) sortD = -sortD; else { sortK = k; sortD = ["ipsae", "if_plddt", "seeds_passed"].includes(k) ? -1 : 1; }
+        renderCands();
+      });
+    });
+    renderCands();
+  }
+
+  $("sources").innerHTML = `<div class="head">` +
+    (data.sources.filter((c) => c.found !== null).every((c) => c.found) ? "All public NCBI inputs reachable." : "Some sources could not be confirmed on this build.") +
+    `</div><ul>` + data.sources.map((c) => {
+      const label = c.url ? `<a href="${esc(c.url)}">${esc(c.what)}</a>` : esc(c.what);
+      const st = c.found == null ? "not configured" : c.found ? `<span class="ok">reachable</span>` : "not yet published / unreachable";
+      return `<li>${label}: ${st}</li>`;
+    }).join("") + `</ul>`;
+
+  $("decisions").innerHTML = data.open_decisions.length
+    ? `<ul>` + data.open_decisions.map((d) => `<li>${esc(d)}</li>`).join("") + `</ul>`
+    : "None.";
+
+  $("links").innerHTML = ` <a href="${esc(data.repo_url)}">Repository</a> · ` +
+    `<a href="${esc(data.repo_url)}/blob/main/PLAN.md">Plan</a> · ` +
+    `<a href="https://www.ncbi.nlm.nih.gov/nuccore/${esc(V ? V.refseq_accession : "NC_005881.2")}">OsHV-1 RefSeq</a> · ` +
+    `<a href="https://www.ncbi.nlm.nih.gov/nuccore/${esc(V ? V.uvar_accession : "KY242785.1")}">OsHV-1 µVarA</a> · ` +
+    `<a href="https://www.ncbi.nlm.nih.gov/datasets/genome/${esc(H ? H.accession : "GCF_963853765.1")}/">C. gigas Genome</a>`;
+
+  bindTip(document);
+})();
+</script>
+</body>
+</html>
