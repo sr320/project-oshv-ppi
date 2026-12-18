@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-18T14:56:09+00:00",
-  "commit": "280af9b",
+  "generated_at": "2026-12-18T15:36:32+00:00",
+  "commit": "9e62b3b",
   "repo_url": "https://github.com/sr320/project-oshv-ppi",
   "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-oshv-ppi",
   "gannet_available": false,
@@ -40,7 +40,9 @@
   "totals": {
     "phases": 7,
     "phases_done": 2,
-    "in_progress": [],
+    "in_progress": [
+      "Per-chain MSAs & depth audit"
+    ],
     "planned_seed1_pairs": 12025,
     "planned_replication_runs": 1300,
     "planned_new_msas": 960,
@@ -64,8 +66,8 @@
     {
       "id": "2",
       "title": "Per-chain MSAs & depth audit",
-      "status": "not_started",
-      "note": "slurm/02_generate_msas.sbatch builds ~960 unique chain MSAs, augments Malacoherpesviridae viral alignments across OsHV-1 isolates + AbHV, and logs per-chain depth into results/phase2_msas/msa_depth.tsv."
+      "status": "in_progress",
+      "note": "scripts/02_generate_msas.py (job 646718, submitted 2026-12-18) is fetching MSAs for all 865 chains from the ColabFold MMseqs2 server on a MIG slice, ~52 s/chain, ETA ~12.5 h against a 20 h walltime, est. $2.57. Resumable: chains with an existing .a3m are skipped, so a walltime or proxy failure only costs the chain in flight. OsHV-1 chains are augmented with a 418-sequence Malacoherpesviridae set built from five verified accessions (NC_005881.2, KY242785.1, MG561751.2, OM811578.1, and abalone herpesvirus NC_018874.1), which lifted viral MSA depth from a median of 6 to 46 on test chains -- the PLAN 2.3 confounder. Homologs are placed by Needleman-Wunsch and emitted as a3m rows; verified that match-state widths equal the query length. Writes results/phase2_msas/msa_depth.tsv with the <50 / 50-500 / >=500 strata that Phase 5 calibration depends on."
     },
     {
       "id": "3",
