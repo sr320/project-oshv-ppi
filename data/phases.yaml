@@ -94,12 +94,26 @@ phases:
       would drop that pair from the screen permanently. Dry run against the
       real manifests confirms shard 00 selects 725 pairs and writes nothing.
   - id: "5"
-    title: Seed 2-3 replication & calibration
+    title: Depth-stratified calibration & seed replication
     status: not_started
     note: >-
-      slurm/05_seed_replication.sbatch replicates seeds 2 and 3 on all seed-1
-      hits plus arm-matched non-hits, derives depth-stratified thresholds, and
-      writes arm_rates.tsv and structural_calibration.tsv.
+      IMPLEMENTED and ready, gated on Phase 4. Three resumable stages in
+      scripts/05_replicate_and_calibrate.py: merge the Phase 4 shards and
+      derive cutoffs within each MSA-depth stratum; compute per-arm hit
+      rates with clustered bootstrap CIs and pick the replication set (all
+      seed-1 hits plus an arm-matched non-hit sample); fold seeds 2 and 3;
+      report seed stability (3/3 gate) and single-chain promiscuity.
+      The bootstrap resamples VIRAL CHAINS, not pairs, because pairs sharing
+      a viral chain are not independent -- one promiscuous protein
+      contributes a block of correlated hits. On a test where 4 sticky
+      chains of 20 drive every hit, the clustered CI came out 4.5x wider
+      than naive pair resampling. A Fisher p is carried but labelled
+      unclustered and descriptive. Arms are scored on both the global gate
+      and per-stratum cutoffs: on synthetic data with the confound built
+      in, the 5% FPR ipSAE cutoff ran 0.505 at depth <50 to 0.795 at depth
+      >=500, so where the two disagree, MSA depth is doing the work rather
+      than the biology. The sbatch refuses to calibrate against an
+      incomplete Phase 4 screen (ALLOW_PARTIAL_SCREEN=1 to override).
   - id: "6"
     title: Priming triage & gannet sync
     status: not_started
