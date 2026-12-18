@@ -32,6 +32,15 @@ SEARCH = "https://search.rcsb.org/rcsbsearch/v2/query"
 DATA = "https://data.rcsb.org/rest/v1/core"
 UA = "project-oshv-ppi/1.0"
 
+# Antibody-derived binders are a different interaction class from the
+# virus-host and domain-domain contacts this campaign screens: their
+# interfaces are CDR-loop driven, so a positive set padded with them would
+# calibrate the ipSAE / interface-pLDDT thresholds against the wrong physics.
+ANTIBODY = re.compile(
+    r"nanobody|\bnb[\s_-]?\d|sybody|\bsb\d+\b|single[- ]chain variable|"
+    r"\bscfv\b|\bfab\b|\bvhh\b|antibody|immunoglobulin|"
+    r"heavy chain variable|light chain variable|\bigg\b", re.I)
+
 # category -> full-text queries. Several per category, deduplicated, so the
 # set does not hinge on one phrasing.
 CATEGORIES = {
@@ -46,16 +55,23 @@ CATEGORIES = {
         "cullin RING ligase E2 complex",
     ],
     "prr_ligand": [
-        "Toll-like receptor ectodomain ligand complex",
-        "C-type lectin carbohydrate recognition domain ligand complex",
+        "Toll-like receptor ectodomain complex",
+        "TLR2 TLR1 lipopeptide complex",
+        "C-type lectin carbohydrate recognition domain complex",
         "peptidoglycan recognition protein complex",
-        "integrin ectodomain ligand complex",
+        "complement C1q globular domain complex",
+        "interleukin-1 receptor cytokine complex",
+        "tumor necrosis factor receptor complex",
     ],
     "viral_host": [
-        "viral glycoprotein host receptor complex",
-        "virus immune evasion protein host complex",
-        "herpesvirus protein host receptor complex",
-        "viral protein bound to host innate immune receptor",
+        "viral immune evasion protein host receptor complex",
+        "herpesvirus glycoprotein host receptor complex",
+        "viral chemokine binding protein complex",
+        "poxvirus immunomodulator host cytokine complex",
+        "viral inhibitor host innate immune signaling complex",
+        "viral protein host MHC complex",
+        "measles virus hemagglutinin SLAM receptor complex",
+        "coronavirus receptor binding domain ACE2 complex",
     ],
 }
 
@@ -156,6 +172,8 @@ def fetch_complex(pdb_id, min_aa, max_chain, max_complex):
         return None
     if identity(chains[0]["seq"], chains[1]["seq"]) > 0.9:
         return None            # effectively a homodimer
+    if any(ANTIBODY.search(c["name"]) for c in chains):
+        return None            # antibody/nanobody binder, wrong interface class
     return {"pdb_id": pdb_id, "title": title, "chains": chains}
 
 
@@ -171,7 +189,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     per_cat = max(1, args.target // len(CATEGORIES))
 
-    kept, seen = [], set()
+    kept, seen, sigs = [], set(), set()
     for cat, queries in CATEGORIES.items():
         got = 0
         print(f"[{cat}] target {per_cat}")
@@ -187,6 +205,10 @@ def main() -> int:
                 rec = fetch_complex(pid, args.min_aa, args.max_chain, args.max_complex)
                 if not rec:
                     continue
+                sig = tuple(sorted(c["seq"][:80] for c in rec["chains"]))
+                if sig in sigs:
+                    continue      # re-deposition of a complex already kept
+                sigs.add(sig)
                 rec["category"] = cat
                 rec["found_by"] = qtext
                 kept.append(rec)
@@ -203,7 +225,9 @@ def main() -> int:
         "source": "RCSB search + data API (every entry verified, none recalled)",
         "filters": {"min_aa": args.min_aa, "max_chain": args.max_chain,
                     "max_complex": args.max_complex,
-                    "two_protein_entities": True, "max_pairwise_identity": 0.9},
+                    "two_protein_entities": True, "max_pairwise_identity": 0.9,
+                    "antibody_binders_excluded": True,
+                    "redepositions_collapsed": True},
         "n": len(kept),
         "by_category": {c: sum(1 for k in kept if k["category"] == c)
                         for c in CATEGORIES},
