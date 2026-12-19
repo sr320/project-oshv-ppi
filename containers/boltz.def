@@ -29,17 +29,29 @@ From: nvcr.io/nvidia/pytorch:24.10-py3
     # recur silently.
     pip install --no-cache-dir "boltz==2.2.1"
 
-    # The kernel packages go in with --no-deps on purpose. `boltz[cuda]`
-    # resolves torch afresh and drags in CUDA 13 wheels, replacing this
-    # image's NGC torch 2.5.0+cu126 inside a CUDA 12.6 base -- a far bigger
-    # change than the one missing module warrants. --no-deps adds the
-    # kernel and leaves the tested torch alone; the -cu12 ops wheel matches
-    # the base image's CUDA line.
-    pip install --no-cache-dir --no-deps \
-        cuequivariance cuequivariance-torch cuequivariance-ops-torch-cu12
+    # Pin the cuequivariance stack to 0.10.0, the last release that works
+    # with this image's torch.
+    #
+    # boltz declares only `cuequivariance_*>=0.5.0`, unbounded, so pip
+    # resolves 0.14.1 -- which requires torch>=2.11 and therefore drags in
+    # CUDA 13 torch wheels, replacing NGC torch 2.5 inside a CUDA 12.6
+    # base. Forcing 0.14.1 in with --no-deps instead leaves
+    # cuequivariance_ops absent, and boltz then fails every fold with an
+    # ImportError that reads like an ABI mismatch but is a missing module.
+    # Both failure modes cost a cancelled calibration run.
+    #
+    # 0.10.0 and earlier carry no hard torch requirement (torch>=2.4
+    # appears only under the test extra), so the four packages install
+    # with their real dependencies and leave torch alone. ops-cu12 is
+    # listed explicitly because it is the one that went missing.
+    pip install --no-cache-dir \
+        "cuequivariance==0.10.0" \
+        "cuequivariance-torch==0.10.0" \
+        "cuequivariance-ops-cu12==0.10.0" \
+        "cuequivariance-ops-torch-cu12==0.10.0"
     python -c "import torch; assert torch.__version__.startswith('2.5'), \
         'NGC torch was replaced: ' + torch.__version__; print('torch intact', torch.__version__)"
-    python -c "import boltz, torch; print('boltz 2.2.1'); print('torch', torch.__version__)"
+    python -c "import cuequivariance_ops, cuequivariance_ops_torch; print('cuequivariance_ops present')"
     python -c "from cuequivariance_torch.primitives.triangle import triangle_multiplicative_update; print('cuequivariance kernel OK')"
 
 %environment
