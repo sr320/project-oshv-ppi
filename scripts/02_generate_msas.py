@@ -197,11 +197,70 @@ def augment_viral(chain_seq: str, malaco, max_add: int = 40, min_id: float = 0.2
 
 # ------------------------------------------------------- ColabFold client
 
+# The public ColabFold MSA server is a free shared resource. A 429 is it
+# asking us to slow down, so it gets a real backoff rather than the flat
+# retry a transient error gets: honour Retry-After when sent, otherwise
+# double from RL_BASE. Treating a rate limit as an ordinary failure means
+# every remaining chain walks into the same wall and the run ends with a
+# pile of empty alignments it never had to lose.
+RL_BASE = 30.0
+RL_CAP = 900.0
+RL_TRIES = 6
+
+
+class RateLimited(Exception):
+    """The server asked us to back off and kept asking."""
+
+
+def _retry_after(err) -> float | None:
+    v = err.headers.get("Retry-After") if getattr(err, "headers", None) else None
+    if not v:
+        return None
+    try:
+        return max(0.0, float(v.strip()))
+    except (TypeError, ValueError):
+        pass
+    try:                                   # HTTP-date form
+        from email.utils import parsedate_to_datetime
+        import datetime as _dt
+        when = parsedate_to_datetime(v)
+        if when is None:
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=_dt.timezone.utc)
+        return max(0.0, (when - _dt.datetime.now(_dt.timezone.utc)).total_seconds())
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
+def cf_open(req, timeout):
+    """urlopen with 429-aware backoff. Raises RateLimited when it persists."""
+    wait = RL_BASE
+    for attempt in range(1, RL_TRIES + 1):
+        try:
+            return urllib.request.urlopen(req, timeout=timeout)
+        except urllib.error.HTTPError as err:
+            if err.code not in (429, 503):
+                raise
+            if attempt == RL_TRIES:
+                raise RateLimited(f"HTTP {err.code} after {RL_TRIES} attempts")
+            nap = _retry_after(err)
+            # Floor it: a server sending Retry-After: 0 would otherwise
+            # turn the backoff into a busy loop against the thing that
+            # just asked us to stop.
+            nap = max(1.0, min(RL_CAP, nap if nap is not None else wait))
+            log(f"      HTTP {err.code}; backing off {nap:.0f}s "
+                f"(attempt {attempt}/{RL_TRIES})")
+            time.sleep(nap)
+            wait = min(RL_CAP, wait * 2)
+    raise RateLimited("exhausted retries")
+
+
 def cf_submit(seq: str, mode: str) -> str | None:
     data = urllib.parse.urlencode({"q": f">query\n{seq}\n", "mode": mode}).encode()
     req = urllib.request.Request(f"{CF_API}/ticket/msa", data=data,
                                  headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=120) as fh:
+    with cf_open(req, 120) as fh:
         return json.load(fh).get("id")
 
 
@@ -213,7 +272,9 @@ def cf_wait(tid: str, poll: int, timeout_s: int) -> str:
         req = urllib.request.Request(f"{CF_API}/ticket/{tid}",
                                      headers={"User-Agent": UA})
         try:
-            st = json.load(urllib.request.urlopen(req, timeout=60)).get("status")
+            st = json.load(cf_open(req, 60)).get("status")
+        except RateLimited:
+            raise
         except Exception:                               # noqa: BLE001
             continue
         if st in ("COMPLETE", "ERROR"):
@@ -224,7 +285,7 @@ def cf_wait(tid: str, poll: int, timeout_s: int) -> str:
 def cf_download(tid: str) -> list[str]:
     req = urllib.request.Request(f"{CF_API}/result/download/{tid}",
                                  headers={"User-Agent": UA})
-    blob = urllib.request.urlopen(req, timeout=300).read()
+    blob = cf_open(req, 300).read()
     a3ms = []
     with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tf:
         for mem in tf.getmembers():
@@ -267,6 +328,8 @@ def main() -> int:
     ap.add_argument("--mode", default="env", choices=["env", "all"])
     ap.add_argument("--poll", type=int, default=5)
     ap.add_argument("--timeout", type=int, default=900)
+    ap.add_argument("--rl-abort", type=int, default=5,
+                    help="stop after this many consecutive rate limits")
     ap.add_argument("--delay", type=float, default=1.0,
                     help="pause between submissions; the MSA server is a shared "
                          "free resource, so do not drive this to zero")
@@ -299,6 +362,7 @@ def main() -> int:
     log("[3/3] fetching MSAs (resumable)")
     rows, done, failed, skipped = [], 0, 0, 0
     t0 = time.time()
+    consecutive_rl, aborted_rl = 0, False
     for i, c in enumerate(chains, 1):
         safe = re.sub(r"[^A-Za-z0-9_.:-]", "_", c["id"])
         path = msa_dir / f"{safe}.a3m"
@@ -319,11 +383,28 @@ def main() -> int:
                         lines += [f">malaco|{nm}", row]
                 path.write_text("\n".join(lines) + "\n")
                 done += 1
+            except RateLimited as exc:
+                failed += 1
+                consecutive_rl += 1
+                log(f"    [{i}/{len(chains)}] {c['id']}: RATE-LIMITED {exc}")
+                if consecutive_rl >= args.rl_abort:
+                    # Persistent 429s mean a quota, not congestion. Pressing
+                    # on would fail every remaining chain and teach us
+                    # nothing; stopping leaves them for a later resume,
+                    # which costs only the queue wait.
+                    log(f"    {consecutive_rl} consecutive rate limits: "
+                        f"stopping so the rest can be resumed later. "
+                        f"{len(chains) - i} chains not attempted.")
+                    aborted_rl = True
+                    break
+                time.sleep(min(RL_CAP, RL_BASE * (2 ** consecutive_rl)))
+                continue
             except Exception as exc:                    # noqa: BLE001
                 failed += 1
                 log(f"    [{i}/{len(chains)}] {c['id']}: FAILED {exc!r:.90}")
                 time.sleep(args.delay * 3)
                 continue
+            consecutive_rl = 0
             time.sleep(args.delay)
 
         depth = sum(1 for ln in path.open() if ln.startswith(">"))
@@ -352,6 +433,10 @@ def main() -> int:
     summary = {
         "chains_total": len(chains), "msas_written": len(rows),
         "new": done, "cached": skipped, "failed": failed,
+        # A run stopped by the rate limiter is incomplete, not finished:
+        # say so, or a later reader sees only a short chain count.
+        "aborted_rate_limited": aborted_rl,
+        "complete": (not aborted_rl) and (len(rows) >= len(chains)),
         "mode": args.mode, "viral_augmented": bool(malaco),
         "malaco_sequences": len(malaco),
         "depth_strata": by_stratum,
