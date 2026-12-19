@@ -37,25 +37,31 @@ phases:
       target of 35, so Phase 3 calibration is unblocked.
   - id: "2"
     title: Per-chain MSAs & depth audit
-    status: in_progress
+    status: done
     note: >-
-      Job 646718 fetched 621 of 865 MSAs over 12.7 h, then the public
-      ColabFold server began returning HTTP 429 and 24 consecutive chains
-      failed. The fetch loop had no rate-limit handling -- a flat 3-second
-      pause, the right answer for a transient glitch and the wrong one for
-      a server asking us to back off -- so each following chain hit the
-      same wall. Fixed in b8f9c6d: Retry-After is honoured when sent,
-      otherwise backoff doubles from 30s to a 900s cap, 429 and 503 retry
-      while every other status propagates at once, and five consecutive
-      rate limits stop the run rather than burning the remainder. Job
-      646718 was cancelled and resumed as 650567, which skipped all 600+
-      cached chains instantly and is fetching again at ~55 s/chain with
-      zero rate limits, so the throttle was transient rather than a quota.
-      ~232 chains remain, roughly 3.5 h against a 20 h walltime.
-      OsHV-1 chains carry a 418-sequence Malacoherpesviridae augmentation
-      from five verified accessions, lifting viral MSA depth from a median
-      of 6 to 46 -- the PLAN 2.3 confounder. Writes msa_depth.tsv with the
-      <50 / 50-500 / >=500 strata Phase 5 calibration depends on.
+      865/865 MSAs, 0 failures. Took three submissions: 646718 fetched 621
+      chains then hit ColabFold HTTP 429s and lost 24 consecutive chains,
+      because the fetch loop treated a rate limit as a transient error.
+      Fixed in b8f9c6d (Retry-After honoured, exponential backoff to a 900s
+      cap, 5 consecutive limits abort the run rather than burning the
+      remainder); 650567 resumed with zero rate limits, and 652306 picked
+      up one chain lost to a truncated download. Verified: 865 unique
+      chain_ids matching unique_chains.faa exactly, no missing or empty
+      a3m, no stratum mismatches, and on sampled files the a3m match-state
+      width equals the query length and recorded depth equals the actual
+      row count.
+      The depth audit quantifies PLAN 2.3's confounder rather than
+      assuming it. Viral chains are shallow and host chains are deep:
+      OsHV-1 median depth 42 with 117 of 164 chains in the <50 stratum,
+      against C. gigas median 4,377 with 602 of 638 in >=500. The
+      Malacoherpesviridae augmentation (418 sequences, five verified
+      accessions) lifted the viral median from 6 to 42, but did not close
+      the gap -- it cannot, since Malacoherpesviridae are genuinely
+      taxonomically isolated. Because min-of-pair sets the stratum and the
+      viral chain is almost always the shallower, pairs stratify on their
+      viral partner, which is the behaviour Phase 5 calibration wants. The
+      >=500 pair stratum will rest on only 20 viral chains, so expect wide
+      clustered CIs there and read them rather than the point estimates.
   - id: "3"
     title: H200 calibration & timing slice
     status: not_started

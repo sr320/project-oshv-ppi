@@ -1,0 +1,22 @@
+{
+  "chains_total": 865,
+  "msas_written": 865,
+  "new": 1,
+  "cached": 864,
+  "failed": 0,
+  "aborted_rate_limited": false,
+  "complete": true,
+  "mode": "env",
+  "viral_augmented": true,
+  "malaco_sequences": 418,
+  "depth_strata": {
+    "lt50": 123,
+    "50_500": 63,
+    "ge500": 679
+  },
+  "median_depth_by_species": {
+    "oshv1": 42,
+    "pdb_benchmark": 7861,
+    "cgigas": 4377
+  }
+}
