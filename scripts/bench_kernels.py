@@ -30,6 +30,8 @@ def main():
     ap.add_argument("--cache", default=os.environ.get("BOLTZ_CACHE_DIR", ""))
     ap.add_argument("--boltz-cmd", default=os.environ.get("BOLTZ_CMD", "boltz"))
     ap.add_argument("--work", default=os.environ.get("TMP_WORK_DIR", "/tmp/bench"))
+    ap.add_argument("--only", choices=["kernels", "no_kernels"], default=None,
+                    help="run one arm; the other baseline is already known")
     a = ap.parse_args()
 
     con = REPO / "results" / "phase1_constructs"
@@ -41,7 +43,10 @@ def main():
     LF.log(f"benchmark: {len(pairs)} pairs, mean complex {mean_len:.0f} aa")
 
     out = {}
-    for label, nk in (("kernels", "0"), ("no_kernels", "1")):
+    arms = [("kernels", "0"), ("no_kernels", "1")]
+    if a.only:
+        arms = [x for x in arms if x[0] == a.only]
+    for label, nk in arms:
         os.environ["BOLTZ_NO_KERNELS"] = nk
         stage = Path(a.work) / f"bench_{label}"
         shutil.rmtree(stage, ignore_errors=True)
@@ -63,8 +68,8 @@ def main():
             LF.log(f"    tail: {log[-300:]}")
         shutil.rmtree(stage, ignore_errors=True)
 
-    k, n = out["kernels"], out["no_kernels"]
-    if k["folded_ok"] and n["folded_ok"] and k["pairs_per_gpu_h"]:
+    k, n = out.get("kernels"), out.get("no_kernels")
+    if k and n and k["folded_ok"] and n["folded_ok"] and k["pairs_per_gpu_h"]:
         out["speedup_kernels_vs_none"] = round(
             k["pairs_per_gpu_h"] / n["pairs_per_gpu_h"], 2) if n["pairs_per_gpu_h"] else None
     out["mean_complex_aa"] = round(mean_len)
