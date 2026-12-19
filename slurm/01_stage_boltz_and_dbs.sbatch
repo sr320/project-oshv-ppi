@@ -1,16 +1,18 @@
 #!/bin/bash
 #SBATCH --job-name=oshv_stage
 #SBATCH --account=srlab
-#SBATCH --partition=gpu-h200-mig
+#SBATCH --partition=gpu-h200
 #SBATCH --qos=normal
 #SBATCH --gpus=1
-#SBATCH --cpus-per-task=2
-# 96G, not 32G: mksquashfs holds a large working set while packing the
-# SIF, and the cuequivariance stack pushed the image past what 32G could
-# compress -- build 653839 was OOM-killed at the squashfs step, after
-# every package had installed correctly. The node has ~2TB, so this is
-# cheap insurance on a job that runs for minutes.
-#SBATCH --mem=96G
+#SBATCH --cpus-per-task=8
+# Full gpu-h200, not a MIG slice, purely for memory. mksquashfs holds a
+# large working set while packing the SIF and the cuequivariance stack
+# pushed the image past what 32G could compress: build 653839 installed
+# everything correctly, passed every assert, then was OOM-killed at the
+# squashfs step. MIG caps memory at 34G per GPU, which is not enough
+# headroom, so the build runs on a full card for the ~20 minutes it takes.
+# Staging is rare; the screen itself is where the GPU hours go.
+#SBATCH --mem=190G
 #SBATCH --time=02:00:00
 #SBATCH --output=logs/01_stage_%j.out
 
