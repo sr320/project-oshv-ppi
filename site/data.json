@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-19T12:28:43+00:00",
-  "commit": "7594514",
+  "generated_at": "2026-12-19T21:19:59+00:00",
+  "commit": "7da90c7",
   "repo_url": "https://github.com/sr320/project-oshv-ppi",
   "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-oshv-ppi",
   "gannet_available": false,
@@ -39,7 +39,7 @@
   ],
   "totals": {
     "phases": 7,
-    "phases_done": 3,
+    "phases_done": 4,
     "in_progress": [],
     "planned_seed1_pairs": 12025,
     "planned_replication_runs": 1300,
@@ -70,8 +70,8 @@
     {
       "id": "3",
       "title": "H200 calibration & timing slice",
-      "status": "not_started",
-      "note": "IMPLEMENTED and ready, waiting on Phase 2 MSAs. scripts/03_calibrate.py folds arm P (31), an arm C slice (120) and an arm R1 slice (120) on a full H200 -- not a MIG slice, since this is the throughput measurement that sizes the Phase 4 array -- then extracts interface metrics and derives ipSAE / interface-pLDDT cutoffs at 5% and 1% FPR against this campaign's own null, reported alongside the inherited caligus thresholds (0.7007 / 78.39) with their realised sensitivity and FPR. Metric code is vendored from project-shell-fold rather than rewritten, so values stay numerically comparable with the campaign those thresholds came from. Shuffled controls fold with msa: empty, without which the 44 arm-C chains would reuse their unshuffled alignments and void the control. Gate before Phase 4: phase3_summary.json must report clean_extraction true (zero pae_shape_mismatch, zero sasa_failed). Dry run confirms manifest loading and pair selection (271 pairs, all chain references resolve)."
+      "status": "done",
+      "note": "Job 652395: 271/271 pairs folded, 270 ok, 1 no_interface, zero missing_output, zero pae_shape_mismatch, zero sasa_failed -- clean_extraction true, so the Phase 4 gate passes. Took four submissions: the container installed bare boltz, which omits cuequivariance-torch and fails EVERY fold at runtime while building, starting and version-checking cleanly; boltz[cuda] then tried to replace NGC torch with CUDA 13 wheels; the --no-deps kernel install hit an ABI mismatch. The campaign now folds with --no_kernels, set in the shared lib_fold path so all phases match. Measured throughput 42.2 pairs/GPU-h, about a third of PLAN's 120/h assumption, so the whole screen is ~275 GPU-h rather than ~100 and a 725-pair shard needs ~17.2 h. Phase 4's walltime was raised from 8 h to 23 h against a 24 h QoS ceiling; at 8 h every shard would have stopped early and needed three submissions. Calibration (AUROC vs R1): interface_plddt 0.9997, pdockq2 0.996, pdockq 0.942, iptm_groups 0.933, ipsae 0.830, buried_sasa 0.023. Two results worth acting on. First, the inherited caligus thresholds are far too strict here: ipSAE >= 0.7007 recovers only 29% of the PDB benchmarks and if_pLDDT >= 78.39 only 68%, both at zero observed FPR. Second, ipSAE is NOT the best separator in this campaign -- interface pLDDT and pDockQ2 both beat it decisively, reversing the caligus ordering, and 10 of 31 benchmarks folded with ipSAE exactly 0. New 1% FPR cutoffs: ipSAE 0.1873 (sens 0.52), if_pLDDT 63.12 (sens 0.97), pDockQ2 0.008543 (sens 0.77). buried_sasa AUROC 0.023 is so far inverted that it should be treated as a suspected bug in the Shrake-Rupley implementation rather than a finding; it is excluded from thresholding either way, per PLAN 2.4. Cutoffs were re-derived after fixing a tie-handling bug: 115 of 120 R1 ipSAE values were exactly 0.0, and the original code returned 0.0 as the 5% cutoff -- a gate that would have passed all 11,589 pairs."
     },
     {
       "id": "4",

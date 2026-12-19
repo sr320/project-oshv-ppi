@@ -1,0 +1,7 @@
+metric	auroc_P_vs_R1	auroc_P_vs_C	cutoff_5pct_fpr	cutoff_1pct_fpr	sens_at_5pct	sens_at_1pct	inherited	sens_at_inherited	fpr_at_inherited
+ipsae	0.8301	0.7707	0.01022	0.1873	0.6774	0.5161	0.7007	0.2903	0
+pdockq2	0.996	0.9352	0.007292	0.008543	1	0.7742			
+interface_plddt	0.9997	0.9973	55.62	63.12	1	0.9677	78.39	0.6774	0
+iptm_groups	0.9328	0.8301	0.2994	0.4449	0.8387	0.6452			
+pdockq	0.9419	0.9146	0.7414	0.7419	0.7742	0.6452			
+buried_sasa	0.02312	0.07156	1.814e+04	2.479e+04	0	0			

@@ -6,15 +6,24 @@
 #SBATCH --gpus=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=190G
-#SBATCH --time=08:00:00
+#SBATCH --time=23:00:00
 #SBATCH --array=0-15%4
 #SBATCH --output=logs/04_boltz2_%A_%a.out
 
 # Phase 4: the seed-1 discovery screen, 11,589 pairs over 16 shards.
 #
-# Throttled to 4 concurrent tasks (%4). srlab shares gpu-h200 with the rest
-# of the cluster and 16 H200s at once is not a neighbourly default; raise it
-# by resubmitting with --array=0-15%N if the queue is quiet.
+# Sized from Phase 3's MEASURED throughput, not the planning estimate.
+# Phase 3 folded 271 pairs at 42.2 pairs/GPU-h -- a third of PLAN's 120/h
+# assumption, because the campaign runs without the cuequivariance kernels
+# (see lib_fold). So a 725-pair shard needs ~17.2 h, and the original 8 h
+# walltime could not have finished one: every shard would have stopped
+# early and needed three submissions. The QoS ceiling is 24 h, so the
+# walltime is 23 h with a clean stop at 22 h.
+#
+# Whole screen: 11,589 pairs ~= 275 GPU-h. Throttled to 4 concurrent tasks
+# (%4), that is ~69 h wall. The QoS allows 48 concurrent H200s, so %8 or
+# %16 is permitted and proportionally faster when the queue is quiet --
+# resubmit with --array=0-15%N.
 #
 # Each task is resumable. Rows are appended and fsynced after every batch
 # and already-scored pair_ids are skipped on restart, so a task killed by
@@ -73,7 +82,7 @@ python3 "${REPO_ROOT}/scripts/04_screen_shard.py" \
     --batch "${BOLTZ_BATCH:-6}" \
     --seed 1 \
     --keep-hit-structures \
-    --stop-after-minutes "${STOP_AFTER_MIN:-450}"
+    --stop-after-minutes "${STOP_AFTER_MIN:-1320}"
 
 echo "[$(date)] Shard ${SHARD_ID} done."
 echo "Resubmit the same array index to resume if stopped_early or incomplete."

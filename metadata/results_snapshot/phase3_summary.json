@@ -1,0 +1,111 @@
+{
+  "pairs_folded": 271,
+  "rows": 271,
+  "elapsed_hours": 6.417,
+  "throughput_pairs_per_gpu_h": 42.2,
+  "pae_shape_mismatch": 0,
+  "sasa_failed": 0,
+  "no_interface": 1,
+  "missing_output": 0,
+  "clean_extraction": true,
+  "calibration": {
+    "ipsae": {
+      "n_P": 31,
+      "n_R1": 120,
+      "n_C": 119,
+      "auroc_P_vs_R1": 0.8301075268817204,
+      "auroc_P_vs_C": 0.7706695581458389,
+      "cutoff_5pct_fpr": 0.010221,
+      "cutoff_1pct_fpr": 0.18733,
+      "sensitivity_at_5pct": 0.6774193548387096,
+      "sensitivity_at_1pct": 0.5161290322580645,
+      "inherited_threshold": 0.7007,
+      "sensitivity_at_inherited": 0.2903225806451613,
+      "fpr_at_inherited": 0.0
+    },
+    "pdockq2": {
+      "n_P": 31,
+      "n_R1": 120,
+      "n_C": 119,
+      "auroc_P_vs_R1": 0.9959677419354839,
+      "auroc_P_vs_C": 0.9352127947953375,
+      "cutoff_5pct_fpr": 0.0072917,
+      "cutoff_1pct_fpr": 0.0085433,
+      "sensitivity_at_5pct": 1.0,
+      "sensitivity_at_1pct": 0.7741935483870968,
+      "inherited_threshold": null,
+      "sensitivity_at_inherited": null,
+      "fpr_at_inherited": null
+    },
+    "interface_plddt": {
+      "n_P": 31,
+      "n_R1": 120,
+      "n_C": 119,
+      "auroc_P_vs_R1": 0.999731182795699,
+      "auroc_P_vs_C": 0.9972892382759555,
+      "cutoff_5pct_fpr": 55.617,
+      "cutoff_1pct_fpr": 63.125,
+      "sensitivity_at_5pct": 1.0,
+      "sensitivity_at_1pct": 0.967741935483871,
+      "inherited_threshold": 78.39,
+      "sensitivity_at_inherited": 0.6774193548387096,
+      "fpr_at_inherited": 0.0
+    },
+    "iptm_groups": {
+      "n_P": 31,
+      "n_R1": 120,
+      "n_C": 120,
+      "auroc_P_vs_R1": 0.9327956989247311,
+      "auroc_P_vs_C": 0.8301075268817204,
+      "cutoff_5pct_fpr": 0.29938,
+      "cutoff_1pct_fpr": 0.44488,
+      "sensitivity_at_5pct": 0.8387096774193549,
+      "sensitivity_at_1pct": 0.6451612903225806,
+      "inherited_threshold": null,
+      "sensitivity_at_inherited": null,
+      "fpr_at_inherited": null
+    },
+    "pdockq": {
+      "n_P": 31,
+      "n_R1": 120,
+      "n_C": 119,
+      "auroc_P_vs_R1": 0.9419354838709677,
+      "auroc_P_vs_C": 0.9146110056925996,
+      "cutoff_5pct_fpr": 0.74143,
+      "cutoff_1pct_fpr": 0.74185,
+      "sensitivity_at_5pct": 0.7741935483870968,
+      "sensitivity_at_1pct": 0.6451612903225806,
+      "inherited_threshold": null,
+      "sensitivity_at_inherited": null,
+      "fpr_at_inherited": null
+    },
+    "buried_sasa": {
+      "n_P": 31,
+      "n_R1": 120,
+      "n_C": 119,
+      "auroc_P_vs_R1": 0.023118279569892472,
+      "auroc_P_vs_C": 0.07156410951477366,
+      "cutoff_5pct_fpr": 18142.9,
+      "cutoff_1pct_fpr": 24788.9,
+      "sensitivity_at_5pct": 0.0,
+      "sensitivity_at_1pct": 0.0,
+      "inherited_threshold": null,
+      "sensitivity_at_inherited": null,
+      "fpr_at_inherited": null
+    }
+  },
+  "depth_stratified_ipsae_null": {
+    "50_500": {
+      "n": 77,
+      "cutoff_5pct_fpr": 0.01116
+    },
+    "lt50": {
+      "n": 43,
+      "cutoff_5pct_fpr": 0.18733
+    }
+  },
+  "seed": 1,
+  "recycling_steps": 3,
+  "diffusion_samples": 1,
+  "thresholds_rederived_after_tie_fix": true
+}
