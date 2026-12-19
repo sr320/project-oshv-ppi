@@ -56,7 +56,7 @@ From: nvcr.io/nvidia/pytorch:24.10-py3
     # during a build, which has no GPU driver. Importing them here fails
     # on a perfectly good container. The real import is asserted by the
     # staging job, on a GPU node, under --nv.
-    python - <<'"'"'EOF'"'"'
+    python - <<'PYCHK'
 import importlib.util as u, importlib.metadata as md
 for m in ("cuequivariance", "cuequivariance_torch",
           "cuequivariance_ops", "cuequivariance_ops_torch"):
@@ -66,7 +66,7 @@ for d in ("cuequivariance", "cuequivariance-torch",
     v = md.version(d)
     assert v == "0.10.0", d + " is " + v + ", expected 0.10.0"
 print("cuequivariance 0.10.0 stack installed (runtime load checked at staging)")
-EOF
+PYCHK
 
 %environment
     export BOLTZ_VERSION=2.2.1
