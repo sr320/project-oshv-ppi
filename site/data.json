@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-18T16:36:45+00:00",
-  "commit": "c5fef9c",
+  "generated_at": "2026-12-19T04:10:17+00:00",
+  "commit": "b8f9c6d",
   "repo_url": "https://github.com/sr320/project-oshv-ppi",
   "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-oshv-ppi",
   "gannet_available": false,
@@ -67,7 +67,7 @@
       "id": "2",
       "title": "Per-chain MSAs & depth audit",
       "status": "in_progress",
-      "note": "scripts/02_generate_msas.py (job 646718, submitted 2026-12-18) is fetching MSAs for all 865 chains from the ColabFold MMseqs2 server on a MIG slice, ~52 s/chain, ETA ~12.5 h against a 20 h walltime, est. $2.57. Resumable: chains with an existing .a3m are skipped, so a walltime or proxy failure only costs the chain in flight. OsHV-1 chains are augmented with a 418-sequence Malacoherpesviridae set built from five verified accessions (NC_005881.2, KY242785.1, MG561751.2, OM811578.1, and abalone herpesvirus NC_018874.1), which lifted viral MSA depth from a median of 6 to 46 on test chains -- the PLAN 2.3 confounder. Homologs are placed by Needleman-Wunsch and emitted as a3m rows; verified that match-state widths equal the query length. Writes results/phase2_msas/msa_depth.tsv with the <50 / 50-500 / >=500 strata that Phase 5 calibration depends on."
+      "note": "Job 646718 fetched 621 of 865 MSAs over 12.7 h, then the public ColabFold server began returning HTTP 429 and 24 consecutive chains failed. The fetch loop had no rate-limit handling -- a flat 3-second pause, the right answer for a transient glitch and the wrong one for a server asking us to back off -- so each following chain hit the same wall. Fixed in b8f9c6d: Retry-After is honoured when sent, otherwise backoff doubles from 30s to a 900s cap, 429 and 503 retry while every other status propagates at once, and five consecutive rate limits stop the run rather than burning the remainder. Job 646718 was cancelled and resumed as 650567, which skipped all 600+ cached chains instantly and is fetching again at ~55 s/chain with zero rate limits, so the throttle was transient rather than a quota. ~232 chains remain, roughly 3.5 h against a 20 h walltime. OsHV-1 chains carry a 418-sequence Malacoherpesviridae augmentation from five verified accessions, lifting viral MSA depth from a median of 6 to 46 -- the PLAN 2.3 confounder. Writes msa_depth.tsv with the <50 / 50-500 / >=500 strata Phase 5 calibration depends on."
     },
     {
       "id": "3",
