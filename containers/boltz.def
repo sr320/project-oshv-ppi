@@ -51,6 +51,18 @@ From: nvcr.io/nvidia/pytorch:24.10-py3
         "cuequivariance-ops-torch-cu12==0.10.0"
     python -c "import torch; assert torch.__version__.startswith('2.5'), \
         'NGC torch was replaced: ' + torch.__version__; print('torch intact', torch.__version__)"
+    # cuequivariance dlopens a bare "libcuda.so". NGC images ship only
+    # "libcuda.so.1" in the CUDA compat directory, and Apptainer --nv
+    # injects the host driver under that same soname, so no bare
+    # libcuda.so exists anywhere and the kernel dies at FOLD time -- after
+    # loading cleanly -- naming this exact directory in its error. The
+    # symlink has to sit beside the file: putting it on LD_LIBRARY_PATH
+    # instead did not work, because the loader is asked for the name
+    # rather than searching the path.
+    ln -sf /usr/local/cuda/compat/lib/libcuda.so.1 \
+           /usr/local/cuda/compat/lib/libcuda.so
+    ls -l /usr/local/cuda/compat/lib/libcuda.so
+
     # Presence only. These packages load libcue_ops.so, which links
     # libcuda.so.1 -- injected by `apptainer --nv` at RUNTIME and absent
     # during a build, which has no GPU driver. Importing them here fails
