@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-19T21:34:46+00:00",
-  "commit": "2b6b71a",
+  "generated_at": "2026-12-19T23:49:55+00:00",
+  "commit": "1af5b48",
   "repo_url": "https://github.com/sr320/project-oshv-ppi",
   "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-oshv-ppi",
   "gannet_available": false,
@@ -118,9 +118,8 @@
     {
       "id": "4",
       "title": "Seed-1 discovery screen",
-      "summary": "Implemented and ready: 11,589 pairs in 16 resumable shards, about 275 GPU-h at the measured rate.",
       "status": "not_started",
-      "note": "IMPLEMENTED and ready, gated on Phase 3. scripts/04_screen_shard.py folds one shard per Slurm array task across the 11,589 screen pairs (16 shards, ~725 each, max complex 1495 aa), throttled to 4 concurrent H200s since the partition is shared. Hits are flagged using Phase 3's calibrated cutoffs where available and the inherited caligus thresholds otherwise; which source was used is recorded in every shard summary, because a screen scored on inherited thresholds is a weaker claim than one scored on this campaign's own null. The sbatch refuses to start unless Phase 3 reported clean_extraction, overridable with ALLOW_UNCALIBRATED=1. Folding and scoring are shared with Phase 3 via scripts/lib_fold.py so the screen cannot drift from the path the thresholds were calibrated on. Resumable: rows are appended and fsynced per batch, scored pairs are skipped, and a clean stop at 450 min avoids being killed mid-batch, so resuming is just resubmitting the same array index. Rows whose fold produced no output are refolded rather than cached as done -- otherwise a transient OOM or dead node would drop that pair from the screen permanently. Dry run against the real manifests confirms shard 00 selects 725 pairs and writes nothing."
+      "note": "IMPLEMENTED and ready; Phase 3's gate passes. 11,589 pairs over 16 shards, resumable, hits flagged on Phase 3's calibrated cutoffs. Walltime raised from 8 h to 23 h after Phase 3 measured the real throughput; at 8 h no shard could have finished. Cost estimate refined from a same-GPU benchmark (job 654065): fold time scales as roughly complex_len^2.03 -- 42.2 pairs/GPU-h at a mean 840 aa, but 17.6 pairs/GPU-h at 1293 aa. Applying that to the screen's actual size distribution (median 772 aa, mean 797, q3 1037, max 1500) gives ~290 GPU-h, close to the 275 flat-rate figure. The 3,254 pairs over 1,000 aa carry 166 of those hours -- 28% of the pairs for 57% of the cost -- so a length cap below 1,500 is the one lever that would materially cut the bill. Folding runs without the cuequivariance kernels. Seven attempts to enable them failed on an environment problem, not a packaging one: the stack now installs correctly (0.10.0, the last release not requiring torch>=2.11) and loads under --nv, but at fold time it dlopens a bare libcuda.so that does not exist anywhere in the container -- /usr/local/cuda/compat holds only lib.real and libcuda.so.1 is absent from ldconfig. A newer NGC base with torch >=2.11 would let the current cuequivariance install cleanly, but it changes torch underneath Boltz and would invalidate comparability with the Phase 3 calibration already measured, so it is not a free swap."
     },
     {
       "id": "5",
