@@ -104,12 +104,36 @@ def auroc(pos, neg):
 
 
 def threshold_at_fpr(neg, fpr):
-    """Smallest cutoff whose FPR on the null is <= fpr (see 03_calibrate)."""
+    """Smallest cutoff whose false-positive rate on the null is <= fpr.
+
+    Ties are the whole difficulty. Taking the k-th largest value works
+    only when values are distinct; when the null piles up on one value it
+    does not. Phase 3's real R1 null had 115 of 120 ipSAE values at
+    exactly 0.0, so the k-th largest WAS 0.0 -- a cutoff that admits every
+    null, a 100% FPR reported as 5%, and a gate that would have passed
+    all 11,589 pairs in Phase 4.
+
+    So walk the distinct values downward instead and take the smallest one
+    whose count of nulls at-or-above it still fits the budget. Returns
+    None when even the largest value exceeds it, which means no cutoff
+    achieves this FPR on a null this coarse -- a fact worth reporting
+    rather than papering over with a number that does not hold.
+    """
     if not neg:
         return None
+    k = int(len(neg) * fpr)
+    if k <= 0:
+        return None
     s = sorted(neg, reverse=True)
-    k = int(len(s) * fpr)
-    return s[0] if k <= 0 else s[k - 1]
+    best = None
+    for i, v in enumerate(s):
+        if i + 1 < len(s) and s[i + 1] == v:
+            continue                      # not the last of its tied block
+        if i + 1 <= k:                    # count(>= v) == i + 1
+            best = v
+        else:
+            break
+    return best
 
 
 def calibrate(rows, metric="ipsae"):
