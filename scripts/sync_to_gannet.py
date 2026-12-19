@@ -20,11 +20,17 @@ SNAPSHOT = ROOT / "metadata" / "results_snapshot"
 
 LIGHTWEIGHT_TABLES = [
     "phase0_triage/oshv1_uvar_orfs.tsv",
+    "phase1_constructs/chain_metadata.tsv",
+    "phase1_constructs/phase1_summary.json",
     "phase2_msas/msa_depth.tsv",
-    "phase3_benchmark/timing.tsv",
+    "phase2_msas/phase2_summary.json",
+    "phase3_calibration/structural_calibration.tsv",
+    "phase3_calibration/phase3_summary.json",
     "phase5_calibration/arm_rates.tsv",
     "phase5_calibration/structural_calibration.tsv",
+    "phase5_calibration/phase5_calibration_summary.json",
     "phase5_replication/replication_set.tsv",
+    "phase5_replication/seed_stability.tsv",
     "phase6_triage/priming_candidates.tsv",
 ]
 

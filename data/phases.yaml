@@ -1,9 +1,14 @@
 # Pipeline phase status, campaign arm definitions, and open decisions.
 # status: done | in_progress | not_started
+# summary is the one-liner shown on the dashboard; note is the full log behind "Details".
+# planned_pairs / est_h200_h under arms are PLAN values; the dashboard prefers
+# measured counts from phase1_summary.json and Phase 3 throughput when present.
 # arm stage: designed | msas | folded | calibrated | replicated
 phases:
   - id: "0"
     title: Viral & host inventory triage
+    summary: >-
+      118 unique µVarA ORFs from 129 CDS (81 divergent or unique vs RefSeq); host space is 26,073 C. gigas protein-coding genes.
     status: done
     note: >-
       scripts/00_fetch_and_triage.py fetches OsHV-1 RefSeq (NC_005881.2) and
@@ -12,6 +17,8 @@ phases:
       maps uVar divergence into metadata/phase0_snapshot.json.
   - id: "1"
     title: Construct hygiene & Tillicum staging
+    summary: >-
+      865 unique chains and 11,920 pairs built (plan 12,025); 979 pairs dropped by the 1,500 aa cap. Arm P has 31 verified PDB benchmarks.
     status: done
     note: >-
       Staging (job 646456): boltz_2.2.1.sif built from containers/boltz.def
@@ -37,6 +44,8 @@ phases:
       target of 35, so Phase 3 calibration is unblocked.
   - id: "2"
     title: Per-chain MSAs & depth audit
+    summary: >-
+      865/865 MSAs, 0 failures. Viral chains are shallow (median depth 42) and host chains deep (median 4,377), so pairs stratify on their viral partner.
     status: done
     note: >-
       865/865 MSAs, 0 failures. Took three submissions: 646718 fetched 621
@@ -64,6 +73,8 @@ phases:
       clustered CIs there and read them rather than the point estimates.
   - id: "3"
     title: H200 calibration & timing slice
+    summary: >-
+      271/271 pairs folded cleanly at 42.2 pairs/GPU-h, a third of plan. Interface pLDDT and pDockQ2 separate benchmarks from nulls far better than ipSAE; the inherited caligus thresholds are too strict here.
     status: done
     note: >-
       Job 652395: 271/271 pairs folded, 270 ok, 1 no_interface, zero
@@ -98,6 +109,8 @@ phases:
       as the 5% cutoff -- a gate that would have passed all 11,589 pairs.
   - id: "4"
     title: Seed-1 discovery screen
+    summary: >-
+      Implemented and ready: 11,589 pairs in 16 resumable shards, about 275 GPU-h at the measured rate.
     status: not_started
     note: >-
       IMPLEMENTED and ready, gated on Phase 3. scripts/04_screen_shard.py
@@ -120,6 +133,8 @@ phases:
       real manifests confirms shard 00 selects 725 pairs and writes nothing.
   - id: "5"
     title: Depth-stratified calibration & seed replication
+    summary: >-
+      Implemented, gated on Phase 4: per-stratum cutoffs, viral-chain-clustered bootstrap CIs, then seeds 2-3 on hits and matched non-hits.
     status: not_started
     note: >-
       IMPLEMENTED and ready, gated on Phase 4. Three resumable stages in
@@ -141,6 +156,8 @@ phases:
       incomplete Phase 4 screen (ALLOW_PARTIAL_SCREEN=1 to override).
   - id: "6"
     title: Priming triage & gannet sync
+    summary: >-
+      Not started: band 3/3 seed-stable hits on structure, viral kinetics and µVar conservation, host priming expression, and expressibility.
     status: not_started
     note: >-
       Band 3/3 seed-stable hits across structure, early OsHV-1 kinetics / uVar
@@ -238,8 +255,21 @@ arms:
     priming_goal: Empirical sensitivity & AUROC calibration
 
 open_decisions:
-  - Empirical H200 throughput from Phase 3 (slurm/03_benchmark_and_calibration.sbatch) determines whether all 12,025 pairs fit inside the 100 free srlab GPU-hours or require ~$12-$50 overage.
-  - Whether to split multi-domain C. gigas receptors >1,000 aa (e.g., giant TLRs and C1qDC arrays) at Pfam boundaries or truncate to extracellular LRR/ectodomain cassettes in A1.
-  - Which MSA-depth strata (<50, 50-500, >=500) require custom Malacoherpesviridae multi-isolate augmentation so isolated OsHV-1 ORFs are not penalized relative to conserved host proteins.
   - Whether to include non-classically secreted OsHV-1 tegument/uncharacterized ORFs in A2 if Phase 0 shows high early-infection transcription.
   - Which C. gigas poly(I:C) / TGIP RNA-seq BioProject expression matrix will serve as the Axis-3 priming filter in Phase 6.
+
+resolved_decisions:
+  - question: Does the screen fit inside the 100 free srlab GPU-hours?
+    outcome: >-
+      No. Phase 3 measured 42.2 pairs/GPU-h against the plan's 120, so the
+      seed-1 screen alone is about 275 GPU-h. Phase 4 walltime was raised to
+      23 h per shard accordingly.
+  - question: Split multi-domain C. gigas receptors over 1,000 aa at Pfam boundaries, or truncate to ectodomain cassettes?
+    outcome: >-
+      Split on Pfam-A domains via hmmscan, with a window fallback (Phase 1:
+      210 chains from Pfam domains, 26 via windows, 567 unsplit).
+  - question: Which MSA-depth strata need Malacoherpesviridae augmentation?
+    outcome: >-
+      All viral chains were augmented (418 sequences, five accessions),
+      lifting the viral median depth from 6 to 42. The gap to host chains
+      remains, so Phase 5 calibrates within depth strata.

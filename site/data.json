@@ -1,9 +1,12 @@
 {
-  "generated_at": "2026-12-19T21:19:59+00:00",
-  "commit": "7da90c7",
+  "generated_at": "2026-12-19T21:34:46+00:00",
+  "commit": "2b6b71a",
   "repo_url": "https://github.com/sr320/project-oshv-ppi",
   "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-oshv-ppi",
   "gannet_available": false,
+  "results_from": [
+    "snapshot"
+  ],
   "compute": {
     "cluster": "UW Hyak Tillicum",
     "account": "srlab",
@@ -41,53 +44,95 @@
     "phases": 7,
     "phases_done": 4,
     "in_progress": [],
+    "next_phase": {
+      "id": "4",
+      "title": "Seed-1 discovery screen"
+    },
+    "pairs": 11920,
+    "pairs_are_built": true,
     "planned_seed1_pairs": 12025,
+    "pairs_dropped_over_cap": 979,
+    "unique_chains": 865,
     "planned_replication_runs": 1300,
-    "planned_new_msas": 960,
-    "est_seed1_h200_h": 100.3,
-    "est_total_h200_h": 113.0,
+    "msas": 865,
+    "msas_complete": true,
     "seed_stable_hits": null
+  },
+  "budget": {
+    "measured": true,
+    "throughput_pairs_per_gpu_h": 42.2,
+    "calibration_h": 6.4,
+    "screen_pairs": 11589,
+    "screen_h": 274.6,
+    "replication_h": 30.8,
+    "total_h": 311.8
+  },
+  "phase3": {
+    "pairs_folded": 271,
+    "no_interface": 1,
+    "clean_extraction": true,
+    "throughput_pairs_per_gpu_h": 42.2,
+    "n_P": 31,
+    "n_R1": 120,
+    "n_C": 119,
+    "depth_stratified_ipsae_null": {
+      "50_500": {
+        "n": 77,
+        "cutoff_5pct_fpr": 0.01116
+      },
+      "lt50": {
+        "n": 43,
+        "cutoff_5pct_fpr": 0.18733
+      }
+    }
   },
   "phases": [
     {
       "id": "0",
       "title": "Viral & host inventory triage",
+      "summary": "118 unique \u00b5VarA ORFs from 129 CDS (81 divergent or unique vs RefSeq); host space is 26,073 C. gigas protein-coding genes.",
       "status": "done",
       "note": "scripts/00_fetch_and_triage.py fetches OsHV-1 RefSeq (NC_005881.2) and uVarA (KY242785.1) plus C. gigas xbMagGiga1.1 (GCF_963853765.1) summary, deduplicates terminal-repeat CDS, transfers functional annotations, and maps uVar divergence into metadata/phase0_snapshot.json."
     },
     {
       "id": "1",
       "title": "Construct hygiene & Tillicum staging",
+      "summary": "865 unique chains and 11,920 pairs built (plan 12,025); 979 pairs dropped by the 1,500 aa cap. Arm P has 31 verified PDB benchmarks.",
       "status": "done",
       "note": "Staging (job 646456): boltz_2.2.1.sif built from containers/boltz.def (9.7 GB, version assert passed, torch 2.5.0a0 nv24.10); C. gigas proteome + GFF3 + feature table downloaded and gzip-verified. Hygiene (job 646646, 67 s): 51,045 proteins -> 26,073 canonical (one per GeneID, matching the annotated protein-coding gene count), CD-HIT 4.8.1 at 90%, giants >1000 aa split on Pfam-A domains via hmmscan (210 chains from Pfam domains, 26 via window fallback, 567 unsplit) -> 803 chains and 11,889 pairs, 98.9% of the 12,025 planned. All integrity checks pass: no chain missing from the FASTA, none over the 1,500 aa cap, unique pair_ids, 11,589 non-control pairs split evenly across 16 shards with no duplicates. CAVEATS: SP/TM calls are a Kyte-Doolittle heuristic, not SignalP 6 / DeepTMHMM (licence-gated and not installed). Per-arm composition deviates from plan even though the total matches: A1 3,880 (plan 3,200) and A3 2,677 (plan 1,650) overshoot because domain splitting multiplies chains, while A2 is 1,071 (plan 3,120) because only 118 host A2 candidates were found against 130 wanted. 979 pairs still dropped by the length cap. Arm P is now built (scripts/01c_build_arm_p.py): 31 PDB complexes discovered through the RCSB search API and verified against the data API -- 7 BIR/IAP, 8 E2-ubiquitin, 8 PRR-ligand, 8 virus x eukaryotic host -- against a target of 35, so Phase 3 calibration is unblocked."
     },
     {
       "id": "2",
       "title": "Per-chain MSAs & depth audit",
+      "summary": "865/865 MSAs, 0 failures. Viral chains are shallow (median depth 42) and host chains deep (median 4,377), so pairs stratify on their viral partner.",
       "status": "done",
       "note": "865/865 MSAs, 0 failures. Took three submissions: 646718 fetched 621 chains then hit ColabFold HTTP 429s and lost 24 consecutive chains, because the fetch loop treated a rate limit as a transient error. Fixed in b8f9c6d (Retry-After honoured, exponential backoff to a 900s cap, 5 consecutive limits abort the run rather than burning the remainder); 650567 resumed with zero rate limits, and 652306 picked up one chain lost to a truncated download. Verified: 865 unique chain_ids matching unique_chains.faa exactly, no missing or empty a3m, no stratum mismatches, and on sampled files the a3m match-state width equals the query length and recorded depth equals the actual row count. The depth audit quantifies PLAN 2.3's confounder rather than assuming it. Viral chains are shallow and host chains are deep: OsHV-1 median depth 42 with 117 of 164 chains in the <50 stratum, against C. gigas median 4,377 with 602 of 638 in >=500. The Malacoherpesviridae augmentation (418 sequences, five verified accessions) lifted the viral median from 6 to 42, but did not close the gap -- it cannot, since Malacoherpesviridae are genuinely taxonomically isolated. Because min-of-pair sets the stratum and the viral chain is almost always the shallower, pairs stratify on their viral partner, which is the behaviour Phase 5 calibration wants. The >=500 pair stratum will rest on only 20 viral chains, so expect wide clustered CIs there and read them rather than the point estimates."
     },
     {
       "id": "3",
       "title": "H200 calibration & timing slice",
+      "summary": "271/271 pairs folded cleanly at 42.2 pairs/GPU-h, a third of plan. Interface pLDDT and pDockQ2 separate benchmarks from nulls far better than ipSAE; the inherited caligus thresholds are too strict here.",
       "status": "done",
       "note": "Job 652395: 271/271 pairs folded, 270 ok, 1 no_interface, zero missing_output, zero pae_shape_mismatch, zero sasa_failed -- clean_extraction true, so the Phase 4 gate passes. Took four submissions: the container installed bare boltz, which omits cuequivariance-torch and fails EVERY fold at runtime while building, starting and version-checking cleanly; boltz[cuda] then tried to replace NGC torch with CUDA 13 wheels; the --no-deps kernel install hit an ABI mismatch. The campaign now folds with --no_kernels, set in the shared lib_fold path so all phases match. Measured throughput 42.2 pairs/GPU-h, about a third of PLAN's 120/h assumption, so the whole screen is ~275 GPU-h rather than ~100 and a 725-pair shard needs ~17.2 h. Phase 4's walltime was raised from 8 h to 23 h against a 24 h QoS ceiling; at 8 h every shard would have stopped early and needed three submissions. Calibration (AUROC vs R1): interface_plddt 0.9997, pdockq2 0.996, pdockq 0.942, iptm_groups 0.933, ipsae 0.830, buried_sasa 0.023. Two results worth acting on. First, the inherited caligus thresholds are far too strict here: ipSAE >= 0.7007 recovers only 29% of the PDB benchmarks and if_pLDDT >= 78.39 only 68%, both at zero observed FPR. Second, ipSAE is NOT the best separator in this campaign -- interface pLDDT and pDockQ2 both beat it decisively, reversing the caligus ordering, and 10 of 31 benchmarks folded with ipSAE exactly 0. New 1% FPR cutoffs: ipSAE 0.1873 (sens 0.52), if_pLDDT 63.12 (sens 0.97), pDockQ2 0.008543 (sens 0.77). buried_sasa AUROC 0.023 is so far inverted that it should be treated as a suspected bug in the Shrake-Rupley implementation rather than a finding; it is excluded from thresholding either way, per PLAN 2.4. Cutoffs were re-derived after fixing a tie-handling bug: 115 of 120 R1 ipSAE values were exactly 0.0, and the original code returned 0.0 as the 5% cutoff -- a gate that would have passed all 11,589 pairs."
     },
     {
       "id": "4",
       "title": "Seed-1 discovery screen",
+      "summary": "Implemented and ready: 11,589 pairs in 16 resumable shards, about 275 GPU-h at the measured rate.",
       "status": "not_started",
       "note": "IMPLEMENTED and ready, gated on Phase 3. scripts/04_screen_shard.py folds one shard per Slurm array task across the 11,589 screen pairs (16 shards, ~725 each, max complex 1495 aa), throttled to 4 concurrent H200s since the partition is shared. Hits are flagged using Phase 3's calibrated cutoffs where available and the inherited caligus thresholds otherwise; which source was used is recorded in every shard summary, because a screen scored on inherited thresholds is a weaker claim than one scored on this campaign's own null. The sbatch refuses to start unless Phase 3 reported clean_extraction, overridable with ALLOW_UNCALIBRATED=1. Folding and scoring are shared with Phase 3 via scripts/lib_fold.py so the screen cannot drift from the path the thresholds were calibrated on. Resumable: rows are appended and fsynced per batch, scored pairs are skipped, and a clean stop at 450 min avoids being killed mid-batch, so resuming is just resubmitting the same array index. Rows whose fold produced no output are refolded rather than cached as done -- otherwise a transient OOM or dead node would drop that pair from the screen permanently. Dry run against the real manifests confirms shard 00 selects 725 pairs and writes nothing."
     },
     {
       "id": "5",
       "title": "Depth-stratified calibration & seed replication",
+      "summary": "Implemented, gated on Phase 4: per-stratum cutoffs, viral-chain-clustered bootstrap CIs, then seeds 2-3 on hits and matched non-hits.",
       "status": "not_started",
       "note": "IMPLEMENTED and ready, gated on Phase 4. Three resumable stages in scripts/05_replicate_and_calibrate.py: merge the Phase 4 shards and derive cutoffs within each MSA-depth stratum; compute per-arm hit rates with clustered bootstrap CIs and pick the replication set (all seed-1 hits plus an arm-matched non-hit sample); fold seeds 2 and 3; report seed stability (3/3 gate) and single-chain promiscuity. The bootstrap resamples VIRAL CHAINS, not pairs, because pairs sharing a viral chain are not independent -- one promiscuous protein contributes a block of correlated hits. On a test where 4 sticky chains of 20 drive every hit, the clustered CI came out 4.5x wider than naive pair resampling. A Fisher p is carried but labelled unclustered and descriptive. Arms are scored on both the global gate and per-stratum cutoffs: on synthetic data with the confound built in, the 5% FPR ipSAE cutoff ran 0.505 at depth <50 to 0.795 at depth >=500, so where the two disagree, MSA depth is doing the work rather than the biology. The sbatch refuses to calibrate against an incomplete Phase 4 screen (ALLOW_PARTIAL_SCREEN=1 to override)."
     },
     {
       "id": "6",
       "title": "Priming triage & gannet sync",
+      "summary": "Not started: band 3/3 seed-stable hits on structure, viral kinetics and \u00b5Var conservation, host priming expression, and expressibility.",
       "status": "not_started",
       "note": "Band 3/3 seed-stable hits across structure, early OsHV-1 kinetics / uVar conservation, host hemocyte/gill/gonad priming expression, and soluble expressibility; sync to gannet and metadata/results_snapshot/."
     }
@@ -102,15 +147,18 @@
       "host_chains": 160,
       "planned_pairs": 3200,
       "new_msas": 180,
-      "est_h200_h": 26.7,
-      "stage": "designed",
+      "est_h200_h": 91.9,
+      "stage": "msas",
       "priming_goal": "Soluble ectodomain antigens for hatchery seed bath priming",
-      "stage_index": 0,
+      "pairs": 3880,
+      "pairs_built": 3880,
+      "stage_index": 1,
       "runs": null,
       "hits": null,
       "rate_pct": null,
       "ci_lo": null,
-      "ci_hi": null
+      "ci_hi": null,
+      "enrichment": null
     },
     {
       "id": "A2",
@@ -121,15 +169,18 @@
       "host_chains": 130,
       "planned_pairs": 3120,
       "new_msas": 145,
-      "est_h200_h": 26.0,
-      "stage": "designed",
+      "est_h200_h": 25.4,
+      "stage": "msas",
       "priming_goal": "Broodstock TGIP & antiviral checkpoint modulation",
-      "stage_index": 0,
+      "pairs": 1071,
+      "pairs_built": 1071,
+      "stage_index": 1,
       "runs": null,
       "hits": null,
       "rate_pct": null,
       "ci_lo": null,
-      "ci_hi": null
+      "ci_hi": null,
+      "enrichment": null
     },
     {
       "id": "A3",
@@ -140,15 +191,18 @@
       "host_chains": 110,
       "planned_pairs": 1650,
       "new_msas": 115,
-      "est_h200_h": 13.8,
-      "stage": "designed",
+      "est_h200_h": 63.4,
+      "stage": "msas",
       "priming_goal": "Internal specificity check + anti-apoptotic priming axis",
-      "stage_index": 0,
+      "pairs": 2677,
+      "pairs_built": 2677,
+      "stage_index": 1,
       "runs": null,
       "hits": null,
       "rate_pct": null,
       "ci_lo": null,
-      "ci_hi": null
+      "ci_hi": null,
+      "enrichment": null
     },
     {
       "id": "A4",
@@ -159,15 +213,18 @@
       "host_chains": 80,
       "planned_pairs": 1200,
       "new_msas": 60,
-      "est_h200_h": 10.0,
-      "stage": "designed",
+      "est_h200_h": 30.8,
+      "stage": "msas",
       "priming_goal": "Polymorphism sensitivity in uVar vs reference OsHV-1",
-      "stage_index": 0,
+      "pairs": 1298,
+      "pairs_built": 1298,
+      "stage_index": 1,
       "runs": null,
       "hits": null,
       "rate_pct": null,
       "ci_lo": null,
-      "ci_hi": null
+      "ci_hi": null,
+      "enrichment": null
     },
     {
       "id": "R1",
@@ -178,15 +235,18 @@
       "host_chains": 40,
       "planned_pairs": 1920,
       "new_msas": 40,
-      "est_h200_h": 16.0,
-      "stage": "designed",
+      "est_h200_h": 48.9,
+      "stage": "msas",
       "priming_goal": "Empirical base rate + viral-chain-clustered bootstrap CI",
-      "stage_index": 0,
+      "pairs": 2063,
+      "pairs_built": 2063,
+      "stage_index": 1,
       "runs": null,
       "hits": null,
       "rate_pct": null,
       "ci_lo": null,
-      "ci_hi": null
+      "ci_hi": null,
+      "enrichment": null
     },
     {
       "id": "R2",
@@ -197,15 +257,18 @@
       "host_chains": 250,
       "planned_pairs": 600,
       "new_msas": 250,
-      "est_h200_h": 5.0,
-      "stage": "designed",
+      "est_h200_h": 14.2,
+      "stage": "msas",
       "priming_goal": "Control for annotation & MSA-depth confounding",
-      "stage_index": 0,
+      "pairs": 600,
+      "pairs_built": 600,
+      "stage_index": 1,
       "runs": null,
       "hits": null,
       "rate_pct": null,
       "ci_lo": null,
-      "ci_hi": null
+      "ci_hi": null,
+      "enrichment": null
     },
     {
       "id": "C",
@@ -216,15 +279,18 @@
       "host_chains": 100,
       "planned_pairs": 300,
       "new_msas": 100,
-      "est_h200_h": 2.5,
-      "stage": "designed",
+      "est_h200_h": 7.1,
+      "stage": "msas",
       "priming_goal": "Secondary sanity check (PAE vs interface pLDDT separation)",
-      "stage_index": 0,
+      "pairs": 300,
+      "pairs_built": 300,
+      "stage_index": 1,
       "runs": null,
       "hits": null,
       "rate_pct": null,
       "ci_lo": null,
-      "ci_hi": null
+      "ci_hi": null,
+      "enrichment": null
     },
     {
       "id": "P",
@@ -235,15 +301,18 @@
       "host_chains": 35,
       "planned_pairs": 35,
       "new_msas": 70,
-      "est_h200_h": 0.3,
-      "stage": "designed",
+      "est_h200_h": 0.7,
+      "stage": "folded",
       "priming_goal": "Empirical sensitivity & AUROC calibration",
-      "stage_index": 0,
+      "pairs": 31,
+      "pairs_built": 31,
+      "stage_index": 2,
       "runs": null,
       "hits": null,
       "rate_pct": null,
       "ci_lo": null,
-      "ci_hi": null
+      "ci_hi": null,
+      "enrichment": null
     }
   ],
   "phase0": {
@@ -1003,8 +1072,135 @@
     ],
     "from_snapshot": false
   },
-  "msa_depth": null,
-  "calibration": null,
+  "msa_depth": {
+    "where": "snapshot/msa_depth.tsv",
+    "n_chains": 865,
+    "strata": [
+      {
+        "label": "<50",
+        "n": 123,
+        "viral": 117,
+        "host": 3,
+        "benchmark": 3
+      },
+      {
+        "label": "50\u2013500",
+        "n": 63,
+        "viral": 27,
+        "host": 33,
+        "benchmark": 3
+      },
+      {
+        "label": "\u2265500",
+        "n": 679,
+        "viral": 20,
+        "host": 603,
+        "benchmark": 56
+      }
+    ],
+    "n_viral": 164,
+    "n_host": 639,
+    "n_benchmark": 62,
+    "median_viral": 42.0,
+    "median_host": 4377,
+    "median_benchmark": 7810.5
+  },
+  "calibration": {
+    "where": "snapshot/structural_calibration.tsv",
+    "phase": "3",
+    "rows": [
+      {
+        "metric": "ipsae",
+        "null_arm": "R1",
+        "depth_stratum": "all",
+        "n_null": null,
+        "auroc": 0.8301,
+        "auroc_shuffled": 0.7707,
+        "cutoff_5pct": 0.01022,
+        "cutoff_1pct": 0.1873,
+        "sens_5pct": 0.6774,
+        "sens_1pct": 0.5161,
+        "inherited": 0.7007,
+        "sens_inherited": 0.2903,
+        "fpr_inherited": 0.0
+      },
+      {
+        "metric": "pdockq2",
+        "null_arm": "R1",
+        "depth_stratum": "all",
+        "n_null": null,
+        "auroc": 0.996,
+        "auroc_shuffled": 0.9352,
+        "cutoff_5pct": 0.007292,
+        "cutoff_1pct": 0.008543,
+        "sens_5pct": 1.0,
+        "sens_1pct": 0.7742,
+        "inherited": null,
+        "sens_inherited": null,
+        "fpr_inherited": null
+      },
+      {
+        "metric": "interface_plddt",
+        "null_arm": "R1",
+        "depth_stratum": "all",
+        "n_null": null,
+        "auroc": 0.9997,
+        "auroc_shuffled": 0.9973,
+        "cutoff_5pct": 55.62,
+        "cutoff_1pct": 63.12,
+        "sens_5pct": 1.0,
+        "sens_1pct": 0.9677,
+        "inherited": 78.39,
+        "sens_inherited": 0.6774,
+        "fpr_inherited": 0.0
+      },
+      {
+        "metric": "iptm_groups",
+        "null_arm": "R1",
+        "depth_stratum": "all",
+        "n_null": null,
+        "auroc": 0.9328,
+        "auroc_shuffled": 0.8301,
+        "cutoff_5pct": 0.2994,
+        "cutoff_1pct": 0.4449,
+        "sens_5pct": 0.8387,
+        "sens_1pct": 0.6452,
+        "inherited": null,
+        "sens_inherited": null,
+        "fpr_inherited": null
+      },
+      {
+        "metric": "pdockq",
+        "null_arm": "R1",
+        "depth_stratum": "all",
+        "n_null": null,
+        "auroc": 0.9419,
+        "auroc_shuffled": 0.9146,
+        "cutoff_5pct": 0.7414,
+        "cutoff_1pct": 0.7419,
+        "sens_5pct": 0.7742,
+        "sens_1pct": 0.6452,
+        "inherited": null,
+        "sens_inherited": null,
+        "fpr_inherited": null
+      },
+      {
+        "metric": "buried_sasa",
+        "null_arm": "R1",
+        "depth_stratum": "all",
+        "n_null": null,
+        "auroc": 0.02312,
+        "auroc_shuffled": 0.07156,
+        "cutoff_5pct": 18140.0,
+        "cutoff_1pct": 24790.0,
+        "sens_5pct": 0.0,
+        "sens_1pct": 0.0,
+        "inherited": null,
+        "sens_inherited": null,
+        "fpr_inherited": null
+      }
+    ]
+  },
   "replication": null,
   "candidates": null,
   "sources": [
@@ -1022,18 +1218,24 @@
       "what": "C. gigas xbMagGiga1.1 (GCF_963853765.1)",
       "url": "https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_963853765.1/",
       "found": true
-    },
-    {
-      "what": "Gannet results mirror",
-      "url": "https://gannet.fish.washington.edu/v1_web/project-oshv-ppi",
-      "found": false
     }
   ],
   "open_decisions": [
-    "Empirical H200 throughput from Phase 3 (slurm/03_benchmark_and_calibration.sbatch) determines whether all 12,025 pairs fit inside the 100 free srlab GPU-hours or require ~$12-$50 overage.",
-    "Whether to split multi-domain C. gigas receptors >1,000 aa (e.g., giant TLRs and C1qDC arrays) at Pfam boundaries or truncate to extracellular LRR/ectodomain cassettes in A1.",
-    "Which MSA-depth strata (<50, 50-500, >=500) require custom Malacoherpesviridae multi-isolate augmentation so isolated OsHV-1 ORFs are not penalized relative to conserved host proteins.",
     "Whether to include non-classically secreted OsHV-1 tegument/uncharacterized ORFs in A2 if Phase 0 shows high early-infection transcription.",
     "Which C. gigas poly(I:C) / TGIP RNA-seq BioProject expression matrix will serve as the Axis-3 priming filter in Phase 6."
+  ],
+  "resolved_decisions": [
+    {
+      "question": "Does the screen fit inside the 100 free srlab GPU-hours?",
+      "outcome": "No. Phase 3 measured 42.2 pairs/GPU-h against the plan's 120, so the seed-1 screen alone is about 275 GPU-h. Phase 4 walltime was raised to 23 h per shard accordingly."
+    },
+    {
+      "question": "Split multi-domain C. gigas receptors over 1,000 aa at Pfam boundaries, or truncate to ectodomain cassettes?",
+      "outcome": "Split on Pfam-A domains via hmmscan, with a window fallback (Phase 1: 210 chains from Pfam domains, 26 via windows, 567 unsplit)."
+    },
+    {
+      "question": "Which MSA-depth strata need Malacoherpesviridae augmentation?",
+      "outcome": "All viral chains were augmented (418 sequences, five accessions), lifting the viral median depth from 6 to 42. The gap to host chains remains, so Phase 5 calibrates within depth strata."
+    }
   ]
 }

@@ -99,6 +99,22 @@
   .phase.done .dot { border-color: var(--done); background: var(--done); }
   .phase.in_progress { border-color: var(--fill); }
   .phase p { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+  .phase details { margin-top: 8px; font-size: 12px; }
+  .phase details p { font-size: 12px; color: var(--text-muted); }
+  .findings { padding: 14px 16px; margin-top: 12px; }
+  .findings .head { font-weight: 600; }
+  .findings ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; color: var(--text-secondary); }
+  .findings li + li { margin-top: 4px; }
+  .findings b { color: var(--text-primary); }
+  td.wrap { white-space: normal; min-width: 220px; }
+  td.wrap .tag { margin-left: 6px; font-weight: 400; vertical-align: 1px; white-space: nowrap; }
+  #arms .note { min-width: 130px; }
+  #arms th { white-space: normal; vertical-align: bottom; }
+  #arms th, #arms td { padding: 10px 9px; }
+  .chart th, .chart td { padding: 8px 5px; }
+  .chart th { white-space: normal; vertical-align: bottom; }
+  [data-tip]:focus-visible { outline: 2px solid var(--fill); outline-offset: 2px; }
+  .best td { font-weight: 600; }
   .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; white-space: nowrap; }
@@ -193,6 +209,7 @@
   </header>
 
   <div class="tiles" id="tiles"></div>
+  <div class="card findings" id="findings" hidden></div>
 
   <section aria-labelledby="h-phases">
     <h2 id="h-phases">Phases</h2>
@@ -209,8 +226,8 @@
       adapting the <code>101-caligus-ppi-v2</code> design.</p>
     <div class="charts" style="margin-bottom:12px">
       <div class="card chart">
-        <h3>Planned Boltz-2 seed-1 pairs</h3>
-        <p class="sub">12,025 seed-1 pairs across 8 arms (~100.3 H200-h) plus ~1,300 seed 2–3 replication runs.</p>
+        <h3 id="arm-alloc-title">Boltz-2 seed-1 pairs per arm</h3>
+        <p class="sub" id="arm-alloc-sub"></p>
         <div id="arm-alloc-svg"></div>
       </div>
       <div class="card chart" id="arm-enrichment"></div>
@@ -219,7 +236,7 @@
       <table id="arms">
         <thead>
           <tr>
-            <th>Arm</th><th>Class</th><th class="num">Pairs</th><th class="num">New MSAs</th>
+            <th>Arm</th><th class="num">Pairs</th>
             <th class="num">Est. H200-h</th><th>Stage</th><th class="num">Hits (Rate)</th>
             <th class="num">95% Cluster CI</th><th>Priming / Calibration Role</th>
           </tr>
@@ -279,14 +296,10 @@
 
   <section aria-labelledby="h-calib">
     <h2 id="h-calib">Calibration, MSA depth &amp; seed replication</h2>
-    <p class="lede">Thresholds are calibrated against depth-matched random pairs rather than raw or
-      shuffled nulls, avoiding the MSA-depth confound identified in <code>101-caligus-ppi-v2</code>.</p>
-    <div class="card rule-box">
-      <b>Prior call rule (carried from 101-caligus-ppi-v2):</b>
-      <code>ipSAE ≥ 0.7007 AND interface pLDDT ≥ 78.39</code> (re-derived at 5% &amp; 1% FPR against depth-stratified
-      OsHV-1 × <i>C. gigas</i> nulls). <b>Buried surface area (BSA) is never thresholded</b> (anti-predictive,
-      AUROC 0.351); <code>pDockQ</code> is descriptive only; <code>C</code> shuffled controls are secondary only.
-    </div>
+    <p class="lede">Thresholds are derived from this campaign's own positives (PDB benchmarks, P) and nulls
+      (random grid R1, shuffled C) rather than inherited, and re-derived within MSA-depth strata in Phase 5
+      to avoid the depth confound identified in <code>101-caligus-ppi-v2</code>.</p>
+    <div class="card rule-box" id="rule-box"></div>
     <div class="charts">
       <div class="card chart" id="calib-panel"></div>
       <div class="card chart" id="msa-panel"></div>
@@ -311,6 +324,10 @@
   <section aria-labelledby="h-dec">
     <h2 id="h-dec">Open decisions</h2>
     <div class="card decisions" id="decisions"></div>
+    <details id="resolved-wrap" hidden>
+      <summary id="resolved-summary">Resolved decisions</summary>
+      <div class="card decisions" id="resolved" style="margin-top:8px"></div>
+    </details>
   </section>
 
   <footer>
@@ -337,22 +354,34 @@
   }
 
   const tip = $("tip");
+  // Tooltip HTML is built from escaped data, then escaped once more for the
+  // attribute, so text such as "<50" survives the attribute round-trip.
+  const tipAttr = (html) => `data-tip="${esc(html)}" tabindex="0"`;
   function bindTip(root) {
+    const hide = () => { tip.style.display = "none"; };
     root.querySelectorAll("[data-tip]").forEach((el) => {
       el.classList.add("hoverable");
-      const show = (ev) => {
+      const place = (cx, cy) => {
         tip.innerHTML = el.getAttribute("data-tip");
         tip.style.display = "block";
         const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
-        let x = ev.clientX + pad, y = ev.clientY + pad;
-        if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
-        if (y + h > innerHeight - 8) y = ev.clientY - h - pad;
+        let x = cx + pad, y = cy + pad;
+        if (x + w > innerWidth - 8) x = Math.max(8, cx - w - pad);
+        if (y + h > innerHeight - 8) y = Math.max(8, cy - h - pad);
         tip.style.left = x + "px"; tip.style.top = y + "px";
       };
+      const show = (ev) => place(ev.clientX, ev.clientY);
       el.addEventListener("mouseenter", show);
       el.addEventListener("mousemove", show);
-      el.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+      el.addEventListener("mouseleave", hide);
+      el.addEventListener("focus", () => {
+        const r = el.getBoundingClientRect();
+        place(r.left + Math.min(r.width, 120) / 2, r.bottom - 8);
+      });
+      el.addEventListener("blur", hide);
+      el.addEventListener("keydown", (ev) => { if (ev.key === "Escape") hide(); });
     });
+    addEventListener("scroll", hide, { passive: true });
   }
 
   const when = new Date(data.generated_at);
@@ -360,16 +389,29 @@
     (data.commit ? ` from <a href="${esc(data.repo_url)}/commit/${esc(data.commit)}">${esc(data.commit)}</a>` : "") +
     ` · Boltz-2 ${esc(data.compute.boltz_version)} on ${esc(data.compute.cluster)} (${esc(data.compute.partition)})`;
 
-  if (!data.gannet_available && data.totals.phases_done > 1) {
+  const t = data.totals;
+  const B = data.budget;
+  const cal = data.calibration;
+  const msa = data.msa_depth;
+  const P3 = data.phase3;
+  const haveResults = (data.results_from || []).length > 0;
+  if (!data.gannet_available && !haveResults && t.phases_done > 1) {
     $("warn").hidden = false;
-    $("warn").textContent = "Results on gannet could not be read on this build; downstream sections show the last committed snapshot, if any.";
+    $("warn").textContent = "No downstream results could be read on this build: gannet is unreachable and metadata/results_snapshot/ has no result tables.";
   }
 
   const P0 = data.phase0;
   const V = P0 ? P0.viral : null;
   const H = P0 ? P0.host : null;
-  const t = data.totals;
-  const overageUsd = Math.max(0, t.est_total_h200_h - data.compute.free_gpu_hours) * data.compute.rate_usd_per_gpu_h;
+  const overH = Math.max(0, B.total_h - data.compute.free_gpu_hours);
+  const overageUsd = overH * data.compute.rate_usd_per_gpu_h;
+  const metricName = { ipsae: "ipSAE", interface_plddt: "interface pLDDT", pdockq2: "pDockQ2", pdockq: "pDockQ", iptm_groups: "ipTM (groups)", buried_sasa: "buried SASA" };
+  const mName = (m) => metricName[m] || m;
+  const cap = (x) => x === "ipSAE" ? x : x.charAt(0).toUpperCase() + x.slice(1);
+  const sig = (n) => n == null ? "—" : Number(n).toLocaleString(undefined, { maximumSignificantDigits: 4 });
+  // Global (all-depth) rows against the R1 null, best separator first.
+  const calGlobal = cal ? cal.rows.filter((r) => r.null_arm === "R1" && r.depth_stratum === "all" && r.auroc != null)
+    .sort((a, b) => b.auroc - a.auroc) : [];
 
   const tiles = [
     {
@@ -383,13 +425,14 @@
       sub: H ? `${esc(H.assembly_name)} · ${fmt(H.busco_complete_pct, 1)}% BUSCO` : "",
     },
     {
-      label: "Planned seed-1 pairs",
-      value: fmt(t.planned_seed1_pairs),
-      sub: `+ ~${fmt(t.planned_replication_runs)} seed 2–3 runs · ${fmt(t.planned_new_msas)} MSAs`,
+      label: t.pairs_are_built ? "Seed-1 pairs built" : "Planned seed-1 pairs",
+      value: fmt(t.pairs),
+      sub: (t.pairs_are_built ? `plan ${fmt(t.planned_seed1_pairs)} · ` : "") +
+        `${fmt(t.msas)} MSAs${t.msas_complete ? " done" : ""}`,
     },
     {
-      label: "Tillicum budget",
-      value: `${fmt(t.est_total_h200_h, 0)} H200-h`,
+      label: B.measured ? "H200 GPU-hours (measured rate)" : "H200 GPU-hours (plan estimate)",
+      value: `~${fmt(B.total_h, 0)}`,
       sub: `${fmt(data.compute.free_gpu_hours)} free on srlab · ~$${fmt(overageUsd, 0)} est. overage`,
     },
     {
@@ -400,45 +443,81 @@
     {
       label: "Phases done",
       value: `${fmt(t.phases_done)} of ${fmt(t.phases)}`,
-      sub: t.in_progress.length ? `now: ${esc(t.in_progress.join(", "))}` : "Phase 0 complete; ready for Tillicum",
+      sub: t.in_progress.length ? `now: ${esc(t.in_progress.join(", "))}`
+        : t.next_phase ? `next: Phase ${esc(t.next_phase.id)} · ${esc(t.next_phase.title)}` : "all phases complete",
     },
   ];
   $("tiles").innerHTML = tiles.map((x) =>
     `<div class="card tile"><div class="label">${esc(x.label)}</div><div class="value">${x.value}</div><div class="sub">${x.sub}</div></div>`
   ).join("");
 
+  // --- Findings so far: only statements the loaded results support ---
+  const findings = [];
+  if (msa && msa.median_viral != null && msa.median_host != null) {
+    const lt = msa.strata.find((x) => x.label === "<50");
+    findings.push(`<b>Viral chains are shallow, host chains deep.</b> Median MSA depth is ${fmt(msa.median_viral)} for OsHV-1 against ${fmt(msa.median_host)} for <i>C. gigas</i>` +
+      (lt ? `; ${fmt(lt.viral)} of ${fmt(msa.n_viral)} viral chains fall below depth 50` : "") + `. Hit calls are therefore calibrated within depth strata.`);
+  }
+  if (calGlobal.length > 1) {
+    const best = calGlobal[0], ips = calGlobal.find((r) => r.metric === "ipsae");
+    if (ips && best.metric !== "ipsae") {
+      findings.push(`<b>${esc(cap(mName(best.metric)))} separates benchmarks from random pairs best</b> (AUROC ${fmt(best.auroc, 4)}), ahead of ipSAE (${fmt(ips.auroc, 4)}), reversing the ordering inherited from <code>101-caligus-ppi-v2</code>.`);
+    }
+    const inh = calGlobal.filter((r) => r.inherited != null && r.sens_inherited != null);
+    if (inh.length) {
+      findings.push(`<b>The inherited thresholds are too strict here.</b> ` + inh.map((r, i) =>
+        `${esc(i ? mName(r.metric) : cap(mName(r.metric)))} ≥ ${sig(r.inherited)} recovers ${fmt(r.sens_inherited * 100, 0)}% of PDB benchmarks`).join("; ") + `.`);
+    }
+  }
+  if (B.measured) {
+    findings.push(`<b>Throughput is ${fmt(B.throughput_pairs_per_gpu_h, 1)} pairs per GPU-hour.</b> The seed-1 screen of ${fmt(B.screen_pairs)} pairs needs about ${fmt(B.screen_h, 0)} H200-h, ` +
+      `and with calibration and ~${fmt(t.planned_replication_runs)} replication runs the campaign totals about ${fmt(B.total_h, 0)} against ${fmt(data.compute.free_gpu_hours)} free.`);
+  }
+  if (findings.length) {
+    $("findings").hidden = false;
+    $("findings").innerHTML = `<div class="head">Findings so far</div><ul>` + findings.map((f) => `<li>${f}</li>`).join("") + `</ul>`;
+  }
+
   const pLabel = { done: "Done", in_progress: "In progress", not_started: "Not started" };
   $("phases").innerHTML = data.phases.map((p) =>
     `<div class="card phase ${esc(p.status)}"><div class="top"><span class="num">${esc(p.id)}</span><h3>${esc(p.title)}</h3></div>` +
-    `<div class="status"><span class="dot"></span>${esc(pLabel[p.status] || p.status)}</div><p>${esc(p.note)}</p></div>`
+    `<div class="status"><span class="dot"></span>${esc(pLabel[p.status] || p.status)}</div>` +
+    (p.summary
+      ? `<p>${esc(p.summary)}</p>` + (p.note ? `<details><summary>Details</summary><p>${esc(p.note)}</p></details>` : "")
+      : `<p>${esc(p.note)}</p>`) +
+    `</div>`
   ).join("");
 
   // --- Campaign arms ---
   const arms = data.arms || [];
   const stages = data.stages || [];
-  const maxPairs = Math.max(...arms.map((a) => a.planned_pairs || 0), 1);
+  const maxPairs = Math.max(...arms.map((a) => a.pairs || 0), 1);
+  $("arm-alloc-sub").textContent = `${fmt(t.pairs)} seed-1 pairs across ${fmt(arms.length)} arms` +
+    (t.pairs_are_built ? ` (plan ${fmt(t.planned_seed1_pairs)})` : " planned") +
+    `, plus ~${fmt(t.planned_replication_runs)} seed 2–3 replication runs. GPU-hours ` +
+    (B.measured ? `at the measured ${fmt(B.throughput_pairs_per_gpu_h, 1)} pairs/GPU-h.` : "are plan estimates.");
   const bw = 560, rowH = 34;
   $("arm-alloc-svg").innerHTML = `<svg viewBox="0 0 ${bw} ${arms.length * rowH + 6}" role="img" aria-label="Planned pairs per campaign arm">` +
     arms.map((a, i) => {
       const y = i * rowH + 4;
-      const w = Math.max(3, (bw - 170) * a.planned_pairs / maxPairs);
+      const w = Math.max(3, (bw - 170) * a.pairs / maxPairs);
       const cls = a.category === "biological" ? "s1" : a.category === "control" ? "s2" : "s3";
       return `<text class="lbl" x="0" y="${y + 15}">${esc(a.id)}</text>` +
         `<rect class="${cls}" x="36" y="${y + 4}" width="${w.toFixed(1)}" height="14" rx="4" ` +
-        `data-tip="<b>${esc(a.id)} · ${esc(a.name)}</b>${fmt(a.planned_pairs)} pairs · ${fmt(a.new_msas)} new MSAs · ~${fmt(a.est_h200_h, 1)} H200-h<br>${esc(a.axis)}"></rect>` +
-        `<text class="axis" x="${(44 + w).toFixed(1)}" y="${y + 15}">${fmt(a.planned_pairs)} · ~${fmt(a.est_h200_h, 1)} h</text>`;
+        `${tipAttr(`<b>${esc(a.id)} · ${esc(a.name)}</b>${fmt(a.pairs)} pairs` + (a.pairs_built != null ? ` (plan ${fmt(a.planned_pairs)})` : "") + ` · ~${fmt(a.est_h200_h, 1)} H200-h<br>${esc(a.axis)}`)}></rect>` +
+        `<text class="axis" x="${(44 + w).toFixed(1)}" y="${y + 15}">${fmt(a.pairs)} · ~${fmt(a.est_h200_h, 1)} h</text>`;
     }).join("") + `</svg>`;
 
   const hasRates = arms.some((a) => a.rate_pct != null);
   if (!hasRates) {
     $("arm-enrichment").innerHTML = `<h3>Pass rates &amp; enrichment over R1</h3>` +
       `<p class="sub">Fills automatically once <code>results/phase5_calibration/arm_rates.tsv</code> is written.</p>` +
-      `<div class="pending" style="padding:12px 0 0">Awaiting Boltz-2 seed-1 runs on Tillicum. In <code>101-caligus-ppi-v2</code>, ` +
+      `<div class="pending" style="padding:12px 0 0">Awaiting the Phase 4 seed-1 screen and Phase 5 calibration. In <code>101-caligus-ppi-v2</code>, ` +
       `the class-matched inhibitor arm (F1) reached 5.07% against a 0.049% random grid (103× enrichment).</div>`;
   } else {
     const maxR = Math.max(...arms.map((a) => a.rate_pct || 0), 0.1);
     $("arm-enrichment").innerHTML = `<h3>Pass rates &amp; enrichment over R1</h3>` +
-      `<p class="sub">Seed-1 pass rate (%) under calibrated dual-metric gate.</p>` +
+      `<p class="sub">Seed-1 pass rate (%) under the calibrated gate.</p>` +
       `<svg viewBox="0 0 ${bw} ${arms.length * rowH + 6}" role="img" aria-label="Arm pass rates">` +
       arms.map((a, i) => {
         const y = i * rowH + 4;
@@ -447,7 +526,7 @@
         const cls = a.category === "biological" ? "s1" : a.category === "control" ? "s2" : "s3";
         return `<text class="lbl" x="0" y="${y + 15}">${esc(a.id)}</text>` +
           `<rect class="${cls}" x="36" y="${y + 4}" width="${w.toFixed(1)}" height="14" rx="4" ` +
-          `data-tip="<b>${esc(a.id)}</b>${fmt(a.hits)} / ${fmt(a.runs)} (${fmt(r, 2)}%)"></rect>` +
+          `${tipAttr(`<b>${esc(a.id)}</b>${fmt(a.hits)} / ${fmt(a.runs)} (${fmt(r, 2)}%)` + (a.enrichment != null ? `<br>${fmt(a.enrichment, 1)}× over R1` : ""))}></rect>` +
           `<text class="axis" x="${(44 + w).toFixed(1)}" y="${y + 15}">${fmt(r, 2)}%</text>`;
       }).join("") + `</svg>`;
   }
@@ -461,12 +540,10 @@
     const hitsCell = a.hits != null ? `${fmt(a.hits)} (${fmt(a.rate_pct, 2)}%)` : `<span class="muted">—</span>`;
     const ciCell = (a.ci_lo != null && a.ci_hi != null) ? `${fmt(a.ci_lo, 2)}–${fmt(a.ci_hi, 2)}%` : `<span class="muted">—</span>`;
     return `<tr>
-      <td><div class="acc">${esc(a.id)} · ${esc(a.name)}</div><div class="subtext">${esc(a.axis)}</div></td>
-      <td><span class="tag ${clsTag}">${esc(a.category)}</span></td>
-      <td class="num">${fmt(a.planned_pairs)}</td>
-      <td class="num">${fmt(a.new_msas)}</td>
+      <td class="wrap"><div class="acc">${esc(a.id)} · ${esc(a.name)}<span class="tag ${clsTag}">${esc(a.category)}</span></div><div class="subtext">${esc(a.axis)}</div></td>
+      <td class="num">${fmt(a.pairs)}${a.pairs_built != null && a.pairs_built !== a.planned_pairs ? `<div class="subtext">plan ${fmt(a.planned_pairs)}</div>` : ""}</td>
       <td class="num">${fmt(a.est_h200_h, 1)}</td>
-      <td><div class="stage-cell" data-tip="<b>${esc(a.id)}</b>${tipLines}"><div class="track${done ? " done" : ""}" aria-hidden="true">${segs}</div><span class="stage-name">${esc(a.stage)}</span></div></td>
+      <td><div class="stage-cell" ${tipAttr(`<b>${esc(a.id)}</b>${tipLines}`)}><div class="track${done ? " done" : ""}" aria-hidden="true">${segs}</div><span class="stage-name">${esc(a.stage)}</span></div></td>
       <td class="num">${hitsCell}</td>
       <td class="num">${ciCell}</td>
       <td class="note">${esc(a.priming_goal)}</td>
@@ -494,7 +571,7 @@
         const cls = ["membrane_envelope", "secreted", "iap_bir", "ring_zinc"].includes(x.id) ? "s1" : "s3";
         return `<text class="lbl" x="0" y="${y + 12}">${esc(x.label)} (${esc(x.arm)})</text>` +
           `<rect class="${cls}" x="0" y="${y + 18}" width="${w.toFixed(1)}" height="14" rx="4" ` +
-          `data-tip="<b>${esc(x.label)}</b>${fmt(x.n)} unique ORFs · ${fmt(x.divergent_or_unique)} µVar-divergent<br>${esc(x.note)}"></rect>` +
+          `${tipAttr(`<b>${esc(x.label)}</b>${fmt(x.n)} unique ORFs · ${fmt(x.divergent_or_unique)} µVar-divergent<br>${esc(x.note)}`)}></rect>` +
           `<text class="axis" x="${(w + 8).toFixed(1)}" y="${y + 29}">${fmt(x.n)} (${fmt(x.divergent_or_unique)} div.)</text>`;
       }).join("") + `</svg>`;
 
@@ -516,9 +593,9 @@
         const hCons = Math.max(0, hTot - hDiv - (b.conserved && b.divergent ? 2 : 0));
         const yDiv = pad.t + ih - hDiv;
         return (b.conserved ? `<rect class="s1" x="${x.toFixed(1)}" y="${(yDiv - (b.divergent ? 2 : 0) - hCons).toFixed(1)}" width="${bwid.toFixed(1)}" height="${hCons.toFixed(1)}" rx="4" ` +
-            `data-tip="<b>${esc(b.label)} aa</b>${fmt(b.conserved)} conserved vs RefSeq"></rect>` : "") +
+            `${tipAttr(`<b>${esc(b.label)} aa</b>${fmt(b.conserved)} conserved vs RefSeq`)}></rect>` : "") +
           (b.divergent ? `<rect class="s2" x="${x.toFixed(1)}" y="${yDiv.toFixed(1)}" width="${bwid.toFixed(1)}" height="${hDiv.toFixed(1)}" rx="4" ` +
-            `data-tip="<b>${esc(b.label)} aa</b>${fmt(b.divergent)} µVar-divergent / unique<br>${fmt(b.total)} total in band"></rect>` : "") +
+            `${tipAttr(`<b>${esc(b.label)} aa</b>${fmt(b.divergent)} µVar-divergent / unique<br>${fmt(b.total)} total in band`)}></rect>` : "") +
           `<text class="axis" x="${(x + bwid / 2).toFixed(1)}" y="${ch - 8}" text-anchor="middle">${esc(b.label)}</text>`;
       }).join("") + `</svg>`;
 
@@ -547,31 +624,58 @@
   }
 
   // --- Calibration, MSA depth, Replication ---
-  const cal = data.calibration;
-  $("calib-panel").innerHTML = !cal
-    ? `<h3>Structural calibration (AUROC &amp; FPR)</h3><p class="sub">Fills once <code>results/phase5_calibration/structural_calibration.tsv</code> exists.</p>` +
-      `<div class="pending" style="padding:12px 0 0">Awaiting Phase 3/5 positive (P) vs depth-matched R1/R2 &amp; shuffled (C) benchmarks.</div>`
-    : `<h3>Structural calibration (${esc(cal.where)})</h3><p class="sub">Thresholds derived against depth-matched random pairs.</p>` +
-      `<div class="scroll"><table><thead><tr><th>Metric</th><th class="num">FPR</th><th class="num">Cutoff</th><th class="num">Sens</th><th class="num">AUROC (depth)</th><th class="num">AUROC (shuf)</th></tr></thead><tbody>` +
-      cal.rows.map((r) => `<tr><td class="acc">${esc(r.metric)}</td><td class="num">${fmt(r.target_fpr, 2)}</td><td class="num">${fmt(r.threshold, 3)}</td>` +
-        `<td class="num">${fmt(r.sens_pos, 3)}</td><td class="num">${fmt(r.auroc_depth, 3)}</td><td class="num">${fmt(r.auroc_shuffled, 3)}</td></tr>`).join("") +
+  // Call rule: state what the loaded calibration supports, not the inherited gate.
+  const inhI = data.compute.ipsae_threshold, inhP = data.compute.if_plddt_threshold;
+  if (!calGlobal.length) {
+    $("rule-box").innerHTML = `<b>Provisional call rule (inherited from 101-caligus-ppi-v2):</b> ` +
+      `<code>ipSAE ≥ ${sig(inhI)} AND interface pLDDT ≥ ${sig(inhP)}</code>. ` +
+      `It will be replaced by cutoffs derived from this campaign's own nulls once Phase 3 calibration is read.`;
+  } else {
+    const row = (m) => calGlobal.find((r) => r.metric === m);
+    const gate = ["ipsae", "interface_plddt", "pdockq2"].map(row).filter((r) => r && r.cutoff_1pct != null);
+    const sasa = row("buried_sasa");
+    $("rule-box").innerHTML =
+      `<b>Campaign cutoffs at 1% FPR against the R1 null (Phase ${esc(cal.phase)}):</b> ` +
+      gate.map((r) => `<code>${esc(mName(r.metric))} ≥ ${sig(r.cutoff_1pct)}</code>` +
+        (r.sens_1pct != null ? ` (sensitivity ${fmt(r.sens_1pct, 2)})` : "")).join(", ") + `. ` +
+      `The inherited gate <code>ipSAE ≥ ${sig(inhI)} AND interface pLDDT ≥ ${sig(inhP)}</code> is shown for comparison only. ` +
+      (cal.phase === "3" ? `These are global cutoffs from the Phase 3 slice` +
+        (P3 && P3.n_P ? ` (${fmt(P3.n_P)} benchmarks, ${fmt(P3.n_R1)} R1, ${fmt(P3.n_C)} shuffled)` : "") +
+        `; Phase 5 re-derives them within MSA-depth strata on the full screen. ` : "") +
+      (sasa ? `<b>Buried SASA is never thresholded</b> (AUROC ${fmt(sasa.auroc, 3)} here` +
+        (sasa.auroc < 0.2 ? `, inverted far enough to suspect an implementation bug` : "") + `). ` : "") +
+      `Shuffled controls (C) are a secondary check only.`;
+  }
+
+  $("calib-panel").innerHTML = !calGlobal.length
+    ? `<h3>Structural calibration (AUROC &amp; FPR)</h3><p class="sub">Fills once <code>structural_calibration.tsv</code> from Phase 3 or Phase 5 is available.</p>` +
+      `<div class="pending" style="padding:12px 0 0">Awaiting positive (P) vs random (R1) &amp; shuffled (C) benchmarks.</div>`
+    : `<h3>Structural calibration: benchmarks vs R1 null</h3>` +
+      `<p class="sub">All depths pooled, best separator first. Cutoff and sensitivity at 1% FPR. Source: <code>${esc(cal.where)}</code>.</p>` +
+      `<div class="scroll"><table><thead><tr><th>Metric</th><th class="num">AUROC</th><th class="num">Cutoff</th><th class="num">Sens.</th><th class="num">Inherited cutoff</th><th class="num">Sens. at inherited</th></tr></thead><tbody>` +
+      calGlobal.map((r, i) => `<tr${i === 0 ? ` class="best"` : ""}><td class="acc">${esc(mName(r.metric))}</td><td class="num">${fmt(r.auroc, 4)}</td><td class="num">${sig(r.cutoff_1pct)}</td>` +
+        `<td class="num">${fmt(r.sens_1pct, 2)}</td><td class="num">${r.inherited != null ? sig(r.inherited) : `<span class="muted">—</span>`}</td>` +
+        `<td class="num">${r.sens_inherited != null ? fmt(r.sens_inherited, 2) : `<span class="muted">—</span>`}</td></tr>`).join("") +
       `</tbody></table></div>`;
 
-  const msa = data.msa_depth;
   $("msa-panel").innerHTML = !msa
     ? `<h3>MSA depth stratification</h3><p class="sub">Fills once <code>results/phase2_msas/msa_depth.tsv</code> exists.</p>` +
       `<div class="pending" style="padding:12px 0 0">Tracks viral vs host MSA depth across <code>&lt;50</code>, <code>50–500</code>, and <code>≥500</code> strata to prevent depth-confounded enrichment calls.</div>`
-    : `<h3>MSA depth across ${fmt(msa.n_chains)} chains</h3><p class="sub">Median viral depth: ${fmt(msa.median_viral)} · median host depth: ${fmt(msa.median_host)}</p>` +
-      `<div class="scroll"><table><thead><tr><th>Depth stratum</th><th class="num">Chains</th></tr></thead><tbody>` +
-      msa.strata.map((s) => `<tr><td>${esc(s.label)}</td><td class="num">${fmt(s.n)}</td></tr>`).join("") +
+    : `<h3>MSA depth across ${fmt(msa.n_chains)} chains</h3><p class="sub">Median depth: OsHV-1 ${fmt(msa.median_viral)} · <i>C. gigas</i> ${fmt(msa.median_host)}` +
+      (msa.n_benchmark ? ` · PDB benchmarks ${fmt(msa.median_benchmark)}` : "") + `. A pair takes the stratum of its shallower chain.</p>` +
+      `<div class="scroll"><table><thead><tr><th>Depth stratum</th><th class="num">OsHV-1</th><th class="num">C. gigas</th>` +
+      (msa.n_benchmark ? `<th class="num">PDB</th>` : "") + `<th class="num">All</th></tr></thead><tbody>` +
+      msa.strata.map((s) => `<tr><td>${esc(s.label)}</td><td class="num">${fmt(s.viral)}</td><td class="num">${fmt(s.host)}</td>` +
+        (msa.n_benchmark ? `<td class="num">${fmt(s.benchmark)}</td>` : "") + `<td class="num">${fmt(s.n)}</td></tr>`).join("") +
       `</tbody></table></div>`;
 
   const rep = data.replication;
   $("rep-panel").innerHTML = !rep
-    ? `<div class="card pending">No seed 2–3 replication run yet. Appears once <code>results/phase5_replication/replication_set.tsv</code> is written.</div>`
+    ? `<div class="card pending">No seed 2–3 replication run yet. Appears once <code>results/phase5_replication/seed_stability.tsv</code> is written.</div>`
     : `<div class="card watch"><div class="head">Seed replication (${fmt(rep.n_runs)} runs across seeds 2–3)</div><ul>` +
       `<li><b>Seed-1 hits (${fmt(rep.n_hits)}):</b> ${fmt(rep.hits_3of3)} pass 3/3 seeds, ${fmt(rep.hits_2of3)} pass 2/3, ${fmt(rep.hits_1of3)} pass 1/3.</li>` +
-      `<li><b>Arm-matched non-hits (${fmt(rep.n_non_hits)}):</b> ${fmt(rep.non_hits_promoted)} promoted at seeds 2–3.</li></ul></div>`;
+      `<li><b>Arm-matched non-hits (${fmt(rep.n_non_hits)}):</b> ${fmt(rep.non_hits_promoted)} pass at seeds 2–3.</li>` +
+      (rep.promiscuous ? `<li>${fmt(rep.promiscuous)} pairs sit on a promiscuous viral chain.</li>` : "") + `</ul></div>`;
 
   // --- Interactive Priming Target Table ---
   const cands = data.candidates;
@@ -655,17 +759,28 @@
     renderCands();
   }
 
+  const gannetLine = data.gannet_url
+    ? `<li><a href="${esc(data.gannet_url)}">Gannet results mirror</a>: ` +
+      (data.gannet_available ? `<span class="ok">reachable</span>` : "not synced yet") +
+      (haveResults ? ` · results on this page come from ${esc(data.results_from.join(" + "))}` : "") + `</li>`
+    : "";
   $("sources").innerHTML = `<div class="head">` +
-    (data.sources.filter((c) => c.found !== null).every((c) => c.found) ? "All public NCBI inputs reachable." : "Some sources could not be confirmed on this build.") +
+    (data.sources.every((c) => c.found) ? "All public NCBI inputs reachable." : "Some NCBI inputs could not be confirmed on this build.") +
     `</div><ul>` + data.sources.map((c) => {
       const label = c.url ? `<a href="${esc(c.url)}">${esc(c.what)}</a>` : esc(c.what);
-      const st = c.found == null ? "not configured" : c.found ? `<span class="ok">reachable</span>` : "not yet published / unreachable";
+      const st = c.found ? `<span class="ok">reachable</span>` : "unreachable on this build";
       return `<li>${label}: ${st}</li>`;
-    }).join("") + `</ul>`;
+    }).join("") + gannetLine + `</ul>`;
 
   $("decisions").innerHTML = data.open_decisions.length
     ? `<ul>` + data.open_decisions.map((d) => `<li>${esc(d)}</li>`).join("") + `</ul>`
     : "None.";
+  const resolved = data.resolved_decisions || [];
+  if (resolved.length) {
+    $("resolved-wrap").hidden = false;
+    $("resolved-summary").textContent = `Resolved decisions (${resolved.length})`;
+    $("resolved").innerHTML = `<ul>` + resolved.map((d) => `<li><b>${esc(d.question)}</b> ${esc(d.outcome)}</li>`).join("") + `</ul>`;
+  }
 
   $("links").innerHTML = ` <a href="${esc(data.repo_url)}">Repository</a> · ` +
     `<a href="${esc(data.repo_url)}/blob/main/PLAN.md">Plan</a> · ` +
