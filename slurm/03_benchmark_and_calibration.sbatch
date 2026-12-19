@@ -54,7 +54,8 @@ python3 "${REPO_ROOT}/scripts/03_calibrate.py" \
     --r1-slice "${R1_SLICE:-120}" \
     --c-slice "${C_SLICE:-120}" \
     --batch "${BOLTZ_BATCH:-6}" \
-    --seed 1
+    --seed 1 \
+    --stop-after-minutes "${STOP_AFTER_MIN:-450}"
 
 echo "[$(date)] Phase 3 complete."
 echo "Check results/phase3_calibration/structural_calibration.tsv and"

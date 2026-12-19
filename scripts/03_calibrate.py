@@ -107,6 +107,8 @@ def main() -> int:
     ap.add_argument("--samples", type=int,
                     default=int(os.environ.get("BOLTZ_DIFFUSION_SAMPLES", 1)))
     ap.add_argument("--score-only", action="store_true")
+    ap.add_argument("--stop-after-minutes", type=float, default=0,
+                    help="stop cleanly before the walltime kills the job")
     args = ap.parse_args()
 
     OUT.mkdir(parents=True, exist_ok=True)
@@ -136,11 +138,45 @@ def main() -> int:
         raise SystemExit(f"{len(missing)} pairs reference unknown chains, e.g. {missing[:3]}")
 
     boltz_cmd = args.boltz_cmd.split()
+    mp = OUT / "metrics.tsv"
+    cols = LF.ROW_COLS
+
+    # Rows are written as they are scored, not held until the end. An 8 h
+    # walltime against an unmeasured throughput -- the very thing this
+    # phase exists to measure -- is exactly the case where a kill at hour
+    # 7 would otherwise throw away every fold. Pairs whose fold produced
+    # no output are dropped and refolded, as in Phase 4; a transient
+    # failure must not be cached as a result.
+    done_ids = set()
+    if mp.exists() and mp.stat().st_size:
+        keep_rows = []
+        for r in csv.DictReader(mp.open(), delimiter="\t"):
+            if r.get("pair_id") and r.get("status") != "missing_output":
+                keep_rows.append(r)
+        tmp = mp.with_suffix(".tsv.tmp")
+        with tmp.open("w") as fh:
+            fh.write("\t".join(cols) + "\n")
+            for r in keep_rows:
+                fh.write("\t".join(str(r.get(c, "")) for c in cols) + "\n")
+        os.replace(tmp, mp)
+        done_ids = {r["pair_id"] for r in keep_rows}
+        log(f"[2/4] resuming: {len(done_ids)} pairs already scored")
+
     rows, t0, folded = [], time.time(), 0
+    todo = [p for p in sel if p["pair_id"] not in done_ids]
     if not args.score_only:
-        log("[2/4] folding")
-        for i in range(0, len(sel), args.batch):
-            batch = sel[i:i + args.batch]
+        log(f"[2/4] folding {len(todo)} of {len(sel)}")
+        new_file = not mp.exists() or not mp.stat().st_size
+        mfh = mp.open("a")
+        if new_file:
+            mfh.write("\t".join(cols) + "\n")
+            mfh.flush()
+        for i in range(0, len(todo), args.batch):
+            if args.stop_after_minutes and (
+                    time.time() - t0) / 60 > args.stop_after_minutes:
+                log("    clean stop; resubmit to resume")
+                break
+            batch = todo[i:i + args.batch]
             stage = work / f"b{i:05d}"
             sin, sout = stage / "in", stage / "out"
             sin.mkdir(parents=True, exist_ok=True)
@@ -154,9 +190,13 @@ def main() -> int:
             for p in batch:
                 cif, conf, pae = find_outputs(sout, p["pair_id"])
                 d = (depth.get(p["viral_chain"], 0), depth.get(p["host_chain"], 0))
-                rows.append(score(p["pair_id"], p, cif, conf, pae,
-                                  int(p["viral_len"]), d))
+                row = score(p["pair_id"], p, cif, conf, pae,
+                            int(p["viral_len"]), d)
+                rows.append(row)
+                mfh.write("\t".join(str(row.get(c, "")) for c in cols) + "\n")
                 folded += 1
+            mfh.flush()
+            os.fsync(mfh.fileno())
             keep = OUT / "structures"
             keep.mkdir(exist_ok=True)
             for p in batch:
@@ -165,17 +205,14 @@ def main() -> int:
                     shutil.copyfile(cif, keep / f"{p['pair_id']}.cif")
             shutil.rmtree(stage, ignore_errors=True)
             el = (time.time() - t0) / 3600.0
-            log(f"    {folded}/{len(sel)} folded, {el*60:.1f} min, "
+            log(f"    {folded}/{len(todo)} folded, {el*60:.1f} min, "
                 f"{folded/el if el else 0:.1f} pairs/GPU-h")
+        mfh.close()
 
     elapsed_h = (time.time() - t0) / 3600.0
-    cols = LF.ROW_COLS
-    mp = OUT / "metrics.tsv"
-    with mp.open("w") as fh:
-        fh.write("\t".join(cols) + "\n")
-        for r in rows:
-            fh.write("\t".join(str(r.get(c, "")) for c in cols) + "\n")
-
+    # Calibrate over everything scored so far, this run and earlier ones.
+    if mp.exists() and mp.stat().st_size:
+        rows = list(csv.DictReader(mp.open(), delimiter="\t"))
     log("[3/4] calibrating")
     def vals(arm, metric):
         out = []
@@ -238,6 +275,11 @@ def main() -> int:
     bad_pae = sum(int(r["pae_shape_mismatch"]) for r in rows)
     bad_sasa = sum(int(r["sasa_failed"]) for r in rows)
     no_if = sum(1 for r in rows if not int(r["has_interface"]))
+    # A pair whose fold produced nothing never reaches the PAE or SASA
+    # code, so those counters read zero for it. Judging extraction clean
+    # on them alone would call a run of total failures clean -- and this
+    # flag is the gate Phase 4 checks before committing 11,589 folds.
+    missing = sum(1 for r in rows if r.get("status") == "missing_output")
     summary = {
         "pairs_folded": folded, "rows": len(rows),
         "elapsed_hours": round(elapsed_h, 3),
@@ -246,7 +288,9 @@ def main() -> int:
         "no_interface": no_if,
         # A run with no rows has not demonstrated anything: reporting it as
         # clean would be a false green light for Phase 4.
-        "clean_extraction": bool(rows) and bad_pae == 0 and bad_sasa == 0,
+        "missing_output": missing,
+        "clean_extraction": (bool(rows) and bad_pae == 0 and bad_sasa == 0
+                             and missing == 0),
         "calibration": calib, "depth_stratified_ipsae_null": depth_tbl,
         "seed": args.seed, "recycling_steps": args.recycling,
         "diffusion_samples": args.samples,
@@ -260,10 +304,10 @@ def main() -> int:
     if not rows:
         log("\nNOTE: no rows scored (--score-only or nothing folded); "
             "clean_extraction is false by definition.")
-    if bad_pae or bad_sasa:
-        log(f"\nWARNING: extraction not clean "
-            f"(pae_shape_mismatch={bad_pae}, sasa_failed={bad_sasa}). "
-            f"PLAN 4 requires both to be zero before Phase 4.")
+    if bad_pae or bad_sasa or missing:
+        log(f"\nWARNING: extraction not clean (pae_shape_mismatch={bad_pae}, "
+            f"sasa_failed={bad_sasa}, missing_output={missing}). "
+            f"Phase 4 is gated on all three being zero.")
     return 0
 
 
