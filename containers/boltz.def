@@ -21,13 +21,24 @@ From: nvcr.io/nvidia/pytorch:24.10-py3
 %post
     set -eux
     export DEBIAN_FRONTEND=noninteractive
-    # boltz[cuda], not bare boltz. The plain wheel omits
-    # cuequivariance-torch, and boltz 2.2.1 imports it from inside its
-    # triangular-multiplication kernel at fold time rather than at import
-    # time -- so a container without it builds fine, starts fine, and then
-    # fails every single fold with ModuleNotFoundError. That cost a
-    # cancelled calibration run; the assert below is why it cannot recur.
-    pip install --no-cache-dir "boltz[cuda]==2.2.1"
+    # boltz 2.2.1 imports cuequivariance_torch from inside its triangular
+    # multiplication kernel at FOLD time, not at import time, so a
+    # container without it builds fine, starts fine, reports the right
+    # version -- and then fails every fold with ModuleNotFoundError. That
+    # cost a cancelled calibration run; the assert below is why it cannot
+    # recur silently.
+    pip install --no-cache-dir "boltz==2.2.1"
+
+    # The kernel packages go in with --no-deps on purpose. `boltz[cuda]`
+    # resolves torch afresh and drags in CUDA 13 wheels, replacing this
+    # image's NGC torch 2.5.0+cu126 inside a CUDA 12.6 base -- a far bigger
+    # change than the one missing module warrants. --no-deps adds the
+    # kernel and leaves the tested torch alone; the -cu12 ops wheel matches
+    # the base image's CUDA line.
+    pip install --no-cache-dir --no-deps \
+        cuequivariance cuequivariance-torch cuequivariance-ops-torch-cu12
+    python -c "import torch; assert torch.__version__.startswith('2.5'), \
+        'NGC torch was replaced: ' + torch.__version__; print('torch intact', torch.__version__)"
     python -c "import boltz, torch; print('boltz 2.2.1'); print('torch', torch.__version__)"
     python -c "from cuequivariance_torch.primitives.triangle import triangle_multiplicative_update; print('cuequivariance kernel OK')"
 
