@@ -11,6 +11,7 @@ all of them at once.
 from __future__ import annotations
 
 import importlib.util
+import os
 import json
 import re
 import subprocess
@@ -76,6 +77,17 @@ def run_boltz(boltz_cmd, in_dir, out_dir, cache, seed, recycling, samples):
                        "--output_format", "mmcif", "--write_full_pae",
                        "--recycling_steps", str(recycling),
                        "--diffusion_samples", str(samples)]
+    # Run without the cuequivariance kernels by default. The ops wheel
+    # imports but fails to load its backend against this image's NGC torch
+    # 2.5 -- an ABI mismatch -- and every fold dies in
+    # triangle_multiplicative_update. The kernels are a speed optimisation,
+    # not a correctness one, so the fallback path is the campaign's
+    # production path. It is applied in every phase rather than patched
+    # into one, so the throughput Phase 3 measures is the throughput Phase
+    # 4 will actually get. Set BOLTZ_NO_KERNELS=0 if a future container
+    # fixes the ABI.
+    if os.environ.get("BOLTZ_NO_KERNELS", "1") == "1":
+        cmd.append("--no_kernels")
     log("    " + " ".join(cmd[:6]) + " ...")
     p = subprocess.run(cmd, capture_output=True, text=True)
     return p.returncode, (p.stdout or "") + (p.stderr or "")
