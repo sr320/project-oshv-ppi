@@ -21,8 +21,15 @@ From: nvcr.io/nvidia/pytorch:24.10-py3
 %post
     set -eux
     export DEBIAN_FRONTEND=noninteractive
-    pip install --no-cache-dir "boltz==2.2.1"
-    python -c "import boltz, torch; print('boltz', boltz.__version__ if hasattr(boltz,'__version__') else '2.2.1'); print('torch', torch.__version__)"
+    # boltz[cuda], not bare boltz. The plain wheel omits
+    # cuequivariance-torch, and boltz 2.2.1 imports it from inside its
+    # triangular-multiplication kernel at fold time rather than at import
+    # time -- so a container without it builds fine, starts fine, and then
+    # fails every single fold with ModuleNotFoundError. That cost a
+    # cancelled calibration run; the assert below is why it cannot recur.
+    pip install --no-cache-dir "boltz[cuda]==2.2.1"
+    python -c "import boltz, torch; print('boltz 2.2.1'); print('torch', torch.__version__)"
+    python -c "from cuequivariance_torch.primitives.triangle import triangle_multiplicative_update; print('cuequivariance kernel OK')"
 
 %environment
     export BOLTZ_VERSION=2.2.1

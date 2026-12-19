@@ -30,7 +30,7 @@ echo "SCRATCH_DIR=${SCRATCH_DIR}"
 module load apptainer 2>/dev/null || true
 SIF_PATH="${CONTAINER_DIR}/boltz_${BOLTZ_VERSION}.sif"
 BOLTZ_DEF="${REPO_ROOT}/containers/boltz.def"
-if [[ ! -f "${SIF_PATH}" ]]; then
+if [[ ! -f "${SIF_PATH}" || "${FORCE_REBUILD:-0}" == "1" ]]; then
     [[ -f "${BOLTZ_DEF}" ]] || { echo "ERROR: missing ${BOLTZ_DEF}"; exit 1; }
     BUILD_TMP="/tmp/boltz_build_${SLURM_JOB_ID:-$$}"
     mkdir -p "${BUILD_TMP}"
@@ -42,7 +42,7 @@ if [[ ! -f "${SIF_PATH}" ]]; then
     rm -rf "${BUILD_TMP}"
     trap - EXIT
 else
-    echo "Container already present: ${SIF_PATH}"
+    echo "Container already present: ${SIF_PATH} (FORCE_REBUILD=1 to rebuild)"
 fi
 
 # 1b. Verify the pin actually landed -- a silent version drift here invalidates
@@ -54,6 +54,21 @@ if [[ "${BUILT_VERSION}" != "${BOLTZ_VERSION}" ]]; then
     echo "ERROR: container boltz version mismatch; refusing to stage."
     exit 1
 fi
+
+# 1c. Verify the CUDA kernel extra is present. boltz 2.2.1 imports
+#     cuequivariance_torch from inside its triangular-multiplication kernel
+#     at FOLD time, not at import time, so a container missing it builds,
+#     starts, reports the right version -- and then fails every fold with
+#     ModuleNotFoundError. That is exactly how calibration job 652329 burnt
+#     24 pairs before it was caught, so it is asserted at stage time now.
+if ! apptainer exec "${SIF_PATH}" python -c \
+    "from cuequivariance_torch.primitives.triangle import triangle_multiplicative_update" \
+    2>/dev/null; then
+    echo "ERROR: container lacks cuequivariance_torch; every fold would fail."
+    echo "       Install boltz[cuda], not boltz. Refusing to stage."
+    exit 1
+fi
+echo "Container has the cuequivariance triangular-multiplication kernel"
 
 # 2. Fetch C. gigas (xbMagGiga1.1 / GCF_963853765.1) proteome & GFF3
 CG_DIR="${REPO_ROOT}/data/raw/cgigas_${CGIGAS_ACCESSION}"
