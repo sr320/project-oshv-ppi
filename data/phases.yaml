@@ -123,17 +123,26 @@ phases:
       3,254 pairs over 1,000 aa carry 166 of those hours -- 28% of the
       pairs for 57% of the cost -- so a length cap below 1,500 is the one
       lever that would materially cut the bill.
-      Folding runs without the cuequivariance kernels. Seven attempts to
-      enable them failed on an environment problem, not a packaging one:
-      the stack now installs correctly (0.10.0, the last release not
-      requiring torch>=2.11) and loads under --nv, but at fold time it
-      dlopens a bare libcuda.so that does not exist anywhere in the
-      container -- /usr/local/cuda/compat holds only lib.real and
-      libcuda.so.1 is absent from ldconfig. A newer NGC base with torch
-      >=2.11 would let the current cuequivariance install cleanly, but it
-      changes torch underneath Boltz and would invalidate comparability
-      with the Phase 3 calibration already measured, so it is not a free
-      swap.
+      Folding runs without the cuequivariance kernels, and the
+      production path is verified: the current container folds 8/8 with
+      --no_kernels (job 654065).
+      Ten attempts to enable the kernels were abandoned, each failure
+      revealing the next layer rather than converging. What is now known,
+      so nobody repeats it: the packaging is solved (pin the stack to
+      0.10.0, the last release not requiring torch>=2.11; the original
+      error was cuequivariance_ops simply absent, not an ABI mismatch),
+      and the module loads. It fails at fold time needing a bare
+      libcuda.so, which no NGC image provides. The compat stack under
+      /usr/local/cuda/compat/lib.real has one, but its driver is
+      560.35.03 against a 620.70.10 host and loading it gives CUDA error
+      803 -- forward compatibility runs the other way. The compat/lib
+      symlink that would expose it is created by an NGC entrypoint script
+      that apptainer exec never runs, and ldconfig still advertises that
+      path from a stale cache, which defeats locating the real library
+      programmatically. The untried step is to alias whatever --nv injects
+      into /.singularity.d/libs, verifying the file exists rather than
+      trusting ldconfig. Worth at most one more attempt by someone who
+      wants the ~2x; not worth blocking the screen.
   - id: "5"
     title: Depth-stratified calibration & seed replication
     summary: >-
