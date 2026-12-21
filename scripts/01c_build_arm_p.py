@@ -38,7 +38,7 @@ UA = "project-oshv-ppi/1.0"
 # calibrate the ipSAE / interface-pLDDT thresholds against the wrong physics.
 ANTIBODY = re.compile(
     r"nanobody|\bnb[\s_-]?\d|sybody|\bsb\d+\b|single[- ]chain variable|"
-    r"\bscfv\b|\bfab\b|\bvhh\b|antibody|immunoglobulin|"
+    r"\bscfv\b|\bfab\b|\bvhh\d*\b|antibody|immunoglobulin|"
     r"heavy chain variable|light chain variable|\bigg\b", re.I)
 
 # Reject non-natural, drug-induced, covalent, phage-toxin, and glycan-mediated
@@ -47,7 +47,8 @@ EXCLUDE_ARTIFACT = re.compile(
     r"\bprotac\b|ternary complex|compound\s+\d|molecular glue|degrader|"
     r"sumo[- ]?modified|covalent|suicide|thioester|cross[- ]?linked|"
     r"antagonist|synthetic|phage display|affibody|darpin|monobody|"
-    r"\bphage\b|bacteriophage|staphylokinase|dc-sign|cd209", re.I)
+    r"\bphage\b|bacteriophage|staphylokinase|dc-sign|cd209|"
+    r"adhiron|affimer|anticalin|knottin", re.I)
 
 RING_PFAMS = {"PF00097", "PF13639", "PF13920", "PF14634"}
 
@@ -108,7 +109,14 @@ def post(url, payload, retries=4):
                 url, data=body,
                 headers={"Content-Type": "application/json", "User-Agent": UA})
             with urllib.request.urlopen(req, timeout=60) as fh:
-                return json.load(fh)
+                raw = fh.read()
+                # RCSB answers a search with no hits with 204 No Content and an
+                # empty body. json.load() then raised, the call was retried four
+                # times, and the category was reported as "search failed" when it
+                # had simply matched nothing.
+                if getattr(fh, "status", 200) == 204 or not raw.strip():
+                    return {}
+                return json.loads(raw)
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             if attempt == retries - 1:
                 print(f"    search failed: {exc}", file=sys.stderr)
@@ -156,6 +164,26 @@ def search_entries(node, rows=25):
                             "results_content_type": ["experimental"]},
     }
     return [h["identifier"] for h in post(SEARCH, q).get("result_set", [])]
+
+
+SUBUNIT_TAIL = re.compile(
+    r"[\s,_-]*(?:chain|subunit)?[\s,_-]*"
+    r"(?:alpha|beta|gamma|delta|heavy|light)\s*$", re.I)
+
+
+def homotypic_names(n1: str, n2: str) -> bool:
+    """True when two chain names differ only by a subunit qualifier.
+
+    Sequence identity does not separate these: snaclec alpha and beta share a
+    fold but only 0.054 4-mer overlap, below several genuine receptor x ligand
+    pairs in the same set. The descriptions do separate them.
+    """
+    def norm(n: str) -> str:
+        s = re.sub(r"\s+", " ", (n or "").strip().lower())
+        return SUBUNIT_TAIL.sub("", s).strip()
+
+    a, b = norm(n1), norm(n2)
+    return bool(a) and a == b
 
 
 def kmer_overlap(a: str, b: str, k: int = 4) -> float:
@@ -230,6 +258,8 @@ def fetch_complex(pdb_id, min_aa, max_chain, max_complex):
                        "organism": organism, "is_viral": is_viral,
                        "pfam": sorted(x for x in pfams if x)})
     if len(chains) != 2:
+        return None
+    if homotypic_names(chains[0]["name"], chains[1]["name"]):
         return None
     if chains[0]["seq"] + chains[1]["seq"] == "" :
         return None
