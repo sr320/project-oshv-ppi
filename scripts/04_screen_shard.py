@@ -40,23 +40,47 @@ _spec.loader.exec_module(LF)
 log = LF.log
 
 
-def load_thresholds(explicit_ipsae, explicit_plddt):
-    """Phase 3's calibrated cutoffs if present, else the inherited ones.
+MIN_IPSAE_FLOOR = 0.25
+MIN_PLDDT_FLOOR = 65.0
 
-    Which source was used is recorded in the shard summary: a screen scored
-    against inherited thresholds is a different claim from one scored
-    against thresholds measured on this campaign's own null.
+
+def load_thresholds(explicit_ipsae, explicit_plddt, p3_path: Path | None = None):
+    """Phase 3's calibrated cutoffs if present, guarded against degenerate nulls.
+
+    If Phase 3's 5% FPR ipSAE cutoff is < 0.10 (degenerate null piled near 0),
+    switches to the 1% FPR cutoff. Auto-loaded thresholds are then floored at
+    (MIN_IPSAE_FLOOR, MIN_PLDDT_FLOOR) so a noisy/shallow null cannot flood
+    Phase 4 with near-zero false positives. Explicit CLI arguments bypass the
+    guardrail. Which source was used is recorded in the shard summary.
     """
     if explicit_ipsae is not None and explicit_plddt is not None:
         return explicit_ipsae, explicit_plddt, "explicit"
-    p3 = REPO / "results" / "phase3_calibration" / "phase3_summary.json"
+    p3 = p3_path if p3_path is not None else (REPO / "results" / "phase3_calibration" / "phase3_summary.json")
     if p3.exists():
         try:
             cal = json.loads(p3.read_text()).get("calibration", {})
-            i = cal.get("ipsae", {}).get("cutoff_5pct_fpr")
-            d = cal.get("interface_plddt", {}).get("cutoff_5pct_fpr")
+            i5 = cal.get("ipsae", {}).get("cutoff_5pct_fpr")
+            i1 = cal.get("ipsae", {}).get("cutoff_1pct_fpr")
+            d5 = cal.get("interface_plddt", {}).get("cutoff_5pct_fpr")
+            d1 = cal.get("interface_plddt", {}).get("cutoff_1pct_fpr")
+            src = "phase3_5pct_fpr"
+            i, d = i5, d5
+            if i5 is not None and float(i5) < 0.10 and i1 is not None:
+                i = i1
+                d = d1 if d1 is not None else d5
+                src = "phase3_1pct_fpr"
             if i is not None and d is not None:
-                return float(i), float(d), "phase3_5pct_fpr"
+                fi, fd = float(i), float(d)
+                floored = False
+                if fi < MIN_IPSAE_FLOOR:
+                    fi = MIN_IPSAE_FLOOR
+                    floored = True
+                if fd < MIN_PLDDT_FLOOR:
+                    fd = MIN_PLDDT_FLOOR
+                    floored = True
+                if floored:
+                    src += "_floored"
+                return fi, fd, src
         except (json.JSONDecodeError, TypeError, ValueError):
             pass
     return LF.INHERITED["ipsae"], LF.INHERITED["interface_plddt"], "inherited_caligus"

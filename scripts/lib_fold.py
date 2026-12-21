@@ -107,6 +107,7 @@ def score(uid, pair, cif, conf_path, pae_path, len_a, depth):
            "viral_chain": pair["viral_chain"], "host_chain": pair["host_chain"],
            "complex_len": pair["complex_len"], "status": "ok",
            "pae_shape_mismatch": 0, "sasa_failed": 0, "has_interface": 1}
+    row["msa_depth_a"], row["msa_depth_b"] = depth
     for k in METRICS + ["iptm", "ptm", "mean_plddt", "n_interface_contacts"]:
         row.setdefault(k, "")
     if not cif or not cif.exists():
@@ -154,7 +155,6 @@ def score(uid, pair, cif, conf_path, pae_path, len_a, depth):
         row["sasa_failed"] = 1
     else:
         row["buried_sasa"] = f"{bsa:.6g}"
-    row["msa_depth_a"], row["msa_depth_b"] = depth
     return row
 
 

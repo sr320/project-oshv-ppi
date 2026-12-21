@@ -24,6 +24,7 @@ import importlib.util
 import io
 import json
 import os
+import random
 import re
 import sys
 import tarfile
@@ -173,24 +174,57 @@ def to_a3m_row(query: str, hit: str) -> str:
     return "".join(out)
 
 
-def augment_viral(chain_seq: str, malaco, max_add: int = 40, min_id: float = 0.25):
-    """Add Malacoherpesviridae homologs as extra a3m rows."""
+def kmer_overlap(a: str, b: str, k: int = 4) -> float:
+    if len(a) < k or len(b) < k:
+        return 0.0
+    sa = {a[i : i + k] for i in range(len(a) - k + 1)}
+    sb = {b[i : i + k] for i in range(len(b) - k + 1)}
+    return len(sa & sb) / max(1, min(len(sa), len(sb)))
+
+
+def augment_viral(chain_seq: str, malaco, max_add: int = 40, min_id: float = 0.35,
+                  existing_seqs: set[str] | None = None):
+    """Add verified Malacoherpesviridae homologs as extra a3m rows.
+
+    Uses length-ratio and 4-mer prefilters, a strict identity and gap cutoff,
+    and a deterministic shuffle control for borderline identities (0.35-0.55)
+    so unrelated proteins of similar length are never injected into viral MSAs.
+    """
     rows = []
+    seen = set(existing_seqs) if existing_seqs else set()
+    qlen = len(chain_seq)
+    if qlen < 40:
+        return []
     for name, seq in malaco:
-        if abs(len(seq) - len(chain_seq)) > max(200, 0.6 * len(chain_seq)):
+        if seq == chain_seq or seq in seen:
             continue
-        k = min(len(seq), len(chain_seq))
-        if k < 40:
+        slen = len(seq)
+        if slen < 40:
             continue
-        rough = sum(1 for x, y in zip(seq[:k], chain_seq[:k]) if x == y) / k
-        if rough < 0.15 and seq[:30] not in chain_seq:
-            # cheap prefilter; keep anything plausibly related
-            pass
+        if min(slen, qlen) / max(slen, qlen) < 0.50:
+            continue
+        if kmer_overlap(chain_seq, seq, k=4) < 0.05:
+            continue
         row = to_a3m_row(chain_seq, seq)
-        ident = sum(1 for q, h in zip(chain_seq, re.sub(r"[a-z]", "", row))
-                    if q == h) / max(1, len(chain_seq))
-        if ident >= min_id:
-            rows.append((ident, name, row))
+        aligned_no_ins = re.sub(r"[a-z]", "", row)
+        if aligned_no_ins in seen:
+            continue
+        gap_frac = aligned_no_ins.count("-") / max(1, qlen)
+        if gap_frac > 0.40:
+            continue
+        ident = sum(1 for q, h in zip(chain_seq, aligned_no_ins) if q == h) / max(1, qlen)
+        if ident < min_id:
+            continue
+        if ident < 0.55:
+            shuf_list = list(seq)
+            random.Random(0).shuffle(shuf_list)
+            shuf_row = re.sub(r"[a-z]", "", to_a3m_row(chain_seq, "".join(shuf_list)))
+            shuf_ident = sum(1 for q, h in zip(chain_seq, shuf_row) if q == h) / max(1, qlen)
+            if ident - shuf_ident < 0.15:
+                continue
+        seen.add(seq)
+        seen.add(aligned_no_ins)
+        rows.append((ident, name, row))
     rows.sort(reverse=True)
     return [(n, r) for _, n, r in rows[:max_add]]
 
@@ -335,6 +369,8 @@ def main() -> int:
                          "free resource, so do not drive this to zero")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--no-augment", action="store_true")
+    ap.add_argument("--reaugment-viral", action="store_true",
+                    help="strip old >malaco| rows from cached viral .a3m files and re-run strict augmentation")
     args = ap.parse_args()
 
     if not CHAINS.exists():
@@ -366,8 +402,34 @@ def main() -> int:
     for i, c in enumerate(chains, 1):
         safe = re.sub(r"[^A-Za-z0-9_.:-]", "_", c["id"])
         path = msa_dir / f"{safe}.a3m"
-        if path.exists() and path.stat().st_size > 0:
-            skipped += 1
+        is_shuffled = (c["arm"] == "C" or "|shuf" in c["id"]
+                       or c["species"] == "oshv1_shuffled")
+        if is_shuffled:
+            # Shuffled controls are folded with msa: empty; write a query-only
+            # .a3m (depth 1) without querying ColabFold or augmenting.
+            if not path.exists() or path.stat().st_size == 0 or args.reaugment_viral:
+                path.write_text(f">{c['id']}\n{c['seq']}\n")
+                done += 1
+            else:
+                skipped += 1
+        elif path.exists() and path.stat().st_size > 0:
+            if args.reaugment_viral and malaco and c["species"] == "oshv1":
+                kept_lines, seen_seqs = [], set()
+                cur_hdr = None
+                for ln in path.read_text().splitlines():
+                    if ln.startswith(">"):
+                        cur_hdr = ln
+                    elif cur_hdr is not None and ln.strip():
+                        if not cur_hdr.startswith(">malaco|"):
+                            kept_lines.extend([cur_hdr, ln.strip()])
+                            seen_seqs.add(ln.strip())
+                        cur_hdr = None
+                for nm, row in augment_viral(c["seq"], malaco, existing_seqs=seen_seqs):
+                    kept_lines.extend([f">malaco|{nm}", row])
+                path.write_text("\n".join(kept_lines) + "\n")
+                done += 1
+            else:
+                skipped += 1
         else:
             try:
                 tid = cf_submit(c["seq"], args.mode)
@@ -379,7 +441,8 @@ def main() -> int:
                 blocks = cf_download(tid)
                 lines = merge_a3m(blocks, c["id"], c["seq"])
                 if malaco and c["species"] == "oshv1":
-                    for nm, row in augment_viral(c["seq"], malaco):
+                    existing = {ln for ln in lines if not ln.startswith(">")}
+                    for nm, row in augment_viral(c["seq"], malaco, existing_seqs=existing):
                         lines += [f">malaco|{nm}", row]
                 path.write_text("\n".join(lines) + "\n")
                 done += 1

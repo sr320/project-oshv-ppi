@@ -41,6 +41,16 @@ ANTIBODY = re.compile(
     r"\bscfv\b|\bfab\b|\bvhh\b|antibody|immunoglobulin|"
     r"heavy chain variable|light chain variable|\bigg\b", re.I)
 
+# Reject non-natural, drug-induced, covalent, phage-toxin, and glycan-mediated
+# complexes that fall outside protein-only 1:1 host-pathogen binding.
+EXCLUDE_ARTIFACT = re.compile(
+    r"\bprotac\b|ternary complex|compound\s+\d|molecular glue|degrader|"
+    r"sumo[- ]?modified|covalent|suicide|thioester|cross[- ]?linked|"
+    r"antagonist|synthetic|phage display|affibody|darpin|monobody|"
+    r"\bphage\b|bacteriophage|staphylokinase|dc-sign|cd209", re.I)
+
+RING_PFAMS = {"PF00097", "PF13639", "PF13920", "PF14634"}
+
 # Category -> structured RCSB queries. Pfam-domain and taxonomy predicates
 # are used instead of full-text, which matched any entry merely MENTIONING a
 # term and pulled in PI3K subunits and hemagglutinin HA1/HA2 under
@@ -61,10 +71,17 @@ CATEGORIES = {
     # BIR / IAP complexes -- the direct analogue of OsHV-1 ORF42/87/99/106.
     "bir_caspase": {"queries": [("Pfam PF00653 BIR", _pfam("PF00653"), "PF00653")],
                     "require": "one_sided_pfam"},
-    # E2 ubiquitin-conjugating enzyme complexes -- analogue of the viral
-    # RING-finger E3s in arm A3.
-    "ring_e2": {"queries": [("Pfam PF00179 UBC", _pfam("PF00179"), "PF00179")],
-                "require": "one_sided_pfam"},
+    # RING-finger E3 x E2 ubiquitin-conjugating enzyme complexes -- direct
+    # analogue of the viral RING-finger E3s in arm A3.
+    "ring_e2": {"queries": [("Pfam PF00179 UBC + RING", {
+                    "type": "group", "logical_operator": "and",
+                    "nodes": [
+                        _pfam("PF00179"),
+                        {"type": "group", "logical_operator": "or",
+                         "nodes": [_pfam(pf) for pf in sorted(RING_PFAMS)]},
+                    ],
+                }, ("PF00179", RING_PFAMS))],
+                "require": "paired_pfam"},
     # Pattern-recognition / innate-immune receptor folds, matching the host
     # side of arm A1.
     "prr_ligand": {"queries": [
@@ -120,7 +137,7 @@ def get(url, retries=4):
 
 
 def search_entries(node, rows=25):
-    """Entries with exactly two distinct protein entities, experimental only."""
+    """Entries with exactly two distinct protein entities in a 1:1 assembly."""
     q = {
         "query": {"type": "group", "logical_operator": "and", "nodes": [
             node,
@@ -130,12 +147,35 @@ def search_entries(node, rows=25):
             {"type": "terminal", "service": "text", "parameters": {
                 "attribute": "rcsb_entry_info.selected_polymer_entity_types",
                 "operator": "exact_match", "value": "Protein (only)"}},
+            {"type": "terminal", "service": "text", "parameters": {
+                "attribute": "rcsb_assembly_info.polymer_entity_instance_count",
+                "operator": "equals", "value": 2}},
         ]},
         "return_type": "entry",
         "request_options": {"paginate": {"start": 0, "rows": rows},
                             "results_content_type": ["experimental"]},
     }
     return [h["identifier"] for h in post(SEARCH, q).get("result_set", [])]
+
+
+def kmer_overlap(a: str, b: str, k: int = 4) -> float:
+    if len(a) < k or len(b) < k:
+        return 0.0
+    sa = {a[i : i + k] for i in range(len(a) - k + 1)}
+    sb = {b[i : i + k] for i in range(len(b) - k + 1)}
+    return len(sa & sb) / max(1, min(len(sa), len(sb)))
+
+
+def is_redundant_complex(chains, kept_complexes, threshold: float = 0.70) -> bool:
+    """Reject if both chains match an already-kept complex at >threshold 4-mer overlap."""
+    s0, s1 = chains[0]["seq"], chains[1]["seq"]
+    for prev in kept_complexes:
+        p0, p1 = prev["chains"][0]["seq"], prev["chains"][1]["seq"]
+        direct = kmer_overlap(s0, p0) > threshold and kmer_overlap(s1, p1) > threshold
+        swapped = kmer_overlap(s0, p1) > threshold and kmer_overlap(s1, p0) > threshold
+        if direct or swapped:
+            return True
+    return False
 
 
 def identity(a, b):
@@ -155,6 +195,13 @@ def fetch_complex(pdb_id, min_aa, max_chain, max_complex):
     if len(eids) != 2:
         return None
     title = (entry.get("struct", {}) or {}).get("title", "")
+    if ANTIBODY.search(title) or EXCLUDE_ARTIFACT.search(title):
+        return None
+    asm = get(f"{DATA}/assembly/{pdb_id}/1")
+    if asm:
+        inst_cnt = (asm.get("rcsb_assembly_info") or {}).get("polymer_entity_instance_count")
+        if inst_cnt is not None and int(inst_cnt) != 2:
+            return None
     chains = []
     for eid in eids:
         ent = get(f"{DATA}/polymer_entity/{pdb_id}/{eid}")
@@ -177,6 +224,8 @@ def fetch_complex(pdb_id, min_aa, max_chain, max_complex):
         is_viral = any(x == "Viruses" for x in lineage)
         if not (min_aa <= len(seq) <= max_chain):
             return None
+        if re.search(r"[^ACDEFGHIKLMNPQRSTVWY]", seq):
+            return None            # reject non-standard residues (e.g. 'X')
         chains.append({"entity_id": eid, "name": name, "seq": seq,
                        "organism": organism, "is_viral": is_viral,
                        "pfam": sorted(x for x in pfams if x)})
@@ -188,8 +237,8 @@ def fetch_complex(pdb_id, min_aa, max_chain, max_complex):
         return None
     if identity(chains[0]["seq"], chains[1]["seq"]) > 0.9:
         return None            # effectively a homodimer
-    if any(ANTIBODY.search(c["name"]) for c in chains):
-        return None            # antibody/nanobody binder, wrong interface class
+    if any(ANTIBODY.search(c["name"]) or EXCLUDE_ARTIFACT.search(c["name"]) for c in chains):
+        return None            # antibody/PROTAC/covalent/artifact binder, wrong class
     return {"pdb_id": pdb_id, "title": title, "chains": chains}
 
 
@@ -236,19 +285,27 @@ def main() -> int:
                         # lectin alpha/beta): a homotypic pair, not
                         # receptor x ligand
                         continue
+                if spec["require"] == "paired_pfam" and qpfam:
+                    pf_a, pf_b_set = qpfam
+                    p0, p1 = set(rec["chains"][0]["pfam"]), set(rec["chains"][1]["pfam"])
+                    ok_pair = ((pf_a in p0 and bool(p1 & pf_b_set))
+                               or (pf_a in p1 and bool(p0 & pf_b_set)))
+                    if not ok_pair:
+                        continue
                 if spec["require"] == "cross_kingdom":
                     vir = [c["is_viral"] for c in rec["chains"]]
                     if sorted(vir) != [False, True]:
                         continue      # viral-viral or host-host, not virus x host
-                # Dedupe on sequence AND on the normalised description pair:
-                # successive depositions of one complex (e.g. VP1 x M6 across
-                # 12PG/12TX/12TY/12TZ) differ by a few residues and would
-                # otherwise consume most of a category's slots.
+                # Dedupe on sequence, normalised description pair, AND pairwise
+                # 4-mer similarity (collapses mouse/human ortholog duplicates
+                # like 1KPS/2GRN as well as redepositions).
                 seqsig = tuple(sorted(c["seq"][:80] for c in rec["chains"]))
                 namesig = tuple(sorted(
                     re.sub(r"[^a-z0-9]+", "", c["name"].lower())[:24]
                     for c in rec["chains"]))
                 if seqsig in sigs or namesig in sigs:
+                    continue
+                if is_redundant_complex(rec["chains"], kept, threshold=0.70):
                     continue
                 sigs.add(seqsig)
                 sigs.add(namesig)

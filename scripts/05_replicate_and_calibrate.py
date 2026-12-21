@@ -44,6 +44,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 CONSTRUCTS = REPO / "results" / "phase1_constructs"
+PHASE3 = REPO / "results" / "phase3_calibration"
 SEED1 = REPO / "results" / "phase4_seed1"
 CAL = REPO / "results" / "phase5_calibration"
 REP = REPO / "results" / "phase5_replication"
@@ -68,10 +69,25 @@ def fnum(row, key):
 
 
 def merge_seed1():
+    """Merge Phase 4 shard metrics plus Phase 3 Arm P / Arm C (and unseen R1)."""
     rows = []
+    seen_ids = set()
     for f in sorted(SEED1.glob("metrics_shard_*.tsv")):
         with f.open() as fh:
-            rows.extend(csv.DictReader(fh, delimiter="\t"))
+            for r in csv.DictReader(fh, delimiter="\t"):
+                rows.append(r)
+                if r.get("pair_id"):
+                    seen_ids.add(r["pair_id"])
+    p3_metrics = PHASE3 / "metrics.tsv"
+    if p3_metrics.exists() and p3_metrics.stat().st_size:
+        with p3_metrics.open() as fh:
+            for r in csv.DictReader(fh, delimiter="\t"):
+                arm = r.get("arm", "")
+                pid = r.get("pair_id", "")
+                if arm in ("P", "C") or (arm == "R1" and pid and pid not in seen_ids):
+                    rows.append(r)
+                    if pid:
+                        seen_ids.add(pid)
     return rows
 
 
@@ -281,11 +297,21 @@ def arm_rates(rows, ipsae_t, plddt_t, strat_cuts=None):
 
 # ------------------------------------------------------- replication set
 
-def select_replication(rows, ipsae_t, plddt_t, seed=1):
-    """All seed-1 hits, plus an arm-matched sample of non-hits."""
+def _cut_for_row(r, ipsae_t, plddt_t, strat_cuts=None):
+    """Return (ipsae_cut, plddt_cut) for row r using its depth stratum if available."""
+    if strat_cuts:
+        cut = strat_cuts.get(stratum_of(r))
+        if cut and cut[0] is not None and cut[1] is not None:
+            return cut[0], cut[1]
+    return ipsae_t, plddt_t
+
+
+def select_replication(rows, ipsae_t, plddt_t, seed=1, strat_cuts=None):
+    """All seed-1 hits (using depth-stratified cutoffs when available), plus arm-matched non-hits."""
     def is_hit(r):
+        ci, cp = _cut_for_row(r, ipsae_t, plddt_t, strat_cuts)
         i, p = fnum(r, "ipsae"), fnum(r, "interface_plddt")
-        return i is not None and p is not None and i >= ipsae_t and p >= plddt_t
+        return i is not None and p is not None and i >= ci and p >= cp
 
     hits = [r for r in rows if is_hit(r)]
     by_arm_hits = defaultdict(int)
@@ -367,7 +393,7 @@ def stage_calibrate(args, rows):
             f"CI=[{'' if r['ci95_lo'] is None else format(r['ci95_lo'], '.4f')},"
             f"{'' if r['ci95_hi'] is None else format(r['ci95_hi'], '.4f')}]")
 
-    repset = select_replication(rows, ipsae_t, plddt_t, seed=args.seed)
+    repset = select_replication(rows, ipsae_t, plddt_t, seed=args.seed, strat_cuts=strat_cuts)
     REP.mkdir(parents=True, exist_ok=True)
     write_tsv(REP / "replication_set.tsv", repset,
               ["pair_id", "arm", "kind", "viral_chain", "host_chain",
@@ -377,11 +403,13 @@ def stage_calibrate(args, rows):
         f"({n_hit} hits + {len(repset)-n_hit} arm-matched non-hits)")
     (CAL / "phase5_calibration_summary.json").write_text(json.dumps({
         "seed1_rows": len(rows), "ipsae_threshold": ipsae_t,
-        "plddt_threshold": plddt_t, "n_replication_pairs": len(repset),
+        "plddt_threshold": plddt_t,
+        "strat_cuts": {k: list(v) for k, v in strat_cuts.items()},
+        "n_replication_pairs": len(repset),
         "n_seed1_hits": n_hit, "n_bootstrap": N_BOOT,
         "bootstrap_unit": "viral_chain",
     }, indent=2) + "\n")
-    return ipsae_t, plddt_t
+    return ipsae_t, plddt_t, strat_cuts
 
 
 def stage_replicate(args):
@@ -402,8 +430,24 @@ def stage_replicate(args):
         mp = REP / f"metrics_seed{sd}.tsv"
         done = set()
         if mp.exists() and mp.stat().st_size:
-            done = {r["pair_id"] for r in csv.DictReader(mp.open(), delimiter="\t")
-                    if r.get("status") != "missing_output"}
+            keep, retry = [], 0
+            with mp.open() as rfh:
+                for r in csv.DictReader(rfh, delimiter="\t"):
+                    if not r.get("pair_id"):
+                        continue
+                    if r.get("status") == "missing_output":
+                        retry += 1
+                        continue
+                    keep.append(r)
+            if retry:
+                tmp = mp.with_suffix(".tsv.tmp")
+                with tmp.open("w") as wfh:
+                    wfh.write("\t".join(LF.ROW_COLS) + "\n")
+                    for r in keep:
+                        wfh.write("\t".join(str(r.get(c, "")) for c in LF.ROW_COLS) + "\n")
+                os.replace(tmp, mp)
+                log(f"[replicate] seed {sd}: stripped {retry} earlier missing_output rows for retry")
+            done = {r["pair_id"] for r in keep}
         todo = [p for p in pairs if p["pair_id"] not in done]
         log(f"[replicate] seed {sd}: {len(todo)} of {len(pairs)} to fold")
         if not todo:
@@ -446,11 +490,12 @@ def stage_replicate(args):
         fh.close()
 
 
-def stage_summarize(args, rows, ipsae_t, plddt_t):
+def stage_summarize(args, rows, ipsae_t, plddt_t, strat_cuts=None):
     """Seed stability (n/3) and single-chain promiscuity."""
     def hit_of(r):
+        ci, cp = _cut_for_row(r, ipsae_t, plddt_t, strat_cuts)
         i, p = fnum(r, "ipsae"), fnum(r, "interface_plddt")
-        return int(i is not None and p is not None and i >= ipsae_t and p >= plddt_t)
+        return int(i is not None and p is not None and i >= ci and p >= cp)
 
     seed_hits = {1: {r["pair_id"]: hit_of(r) for r in rows}}
     for sd in args.seeds:
@@ -530,19 +575,24 @@ def main() -> int:
     log(f"[merge] {len(rows)} seed-1 rows, {len(ok)} scored ok")
 
     it, pt = args.ipsae_threshold, args.plddt_threshold
+    strat_cuts = None
     if args.stage in ("all", "calibrate"):
-        it, pt = stage_calibrate(args, rows)
-    if it is None or pt is None:
+        it, pt, strat_cuts = stage_calibrate(args, rows)
+    if it is None or pt is None or strat_cuts is None:
         s = CAL / "phase5_calibration_summary.json"
         if s.exists():
             d = json.loads(s.read_text())
-            it, pt = d["ipsae_threshold"], d["plddt_threshold"]
+            it = it if it is not None else d["ipsae_threshold"]
+            pt = pt if pt is not None else d["plddt_threshold"]
+            if strat_cuts is None and isinstance(d.get("strat_cuts"), dict):
+                strat_cuts = {k: tuple(v) for k, v in d["strat_cuts"].items()}
         else:
-            it, pt = LF.INHERITED["ipsae"], LF.INHERITED["interface_plddt"]
+            it = it if it is not None else LF.INHERITED["ipsae"]
+            pt = pt if pt is not None else LF.INHERITED["interface_plddt"]
     if args.stage in ("all", "replicate"):
         stage_replicate(args)
     if args.stage in ("all", "summarize"):
-        stage_summarize(args, rows, it, pt)
+        stage_summarize(args, rows, it, pt, strat_cuts=strat_cuts)
     return 0
 
 

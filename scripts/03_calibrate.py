@@ -234,12 +234,18 @@ def main() -> int:
         for r in rows:
             if r["arm"] != arm:
                 continue
+            if r.get("status") == "missing_output":
+                continue
             v = r.get(metric, "")
             if v not in ("", None):
                 try:
                     out.append(float(v))
                 except ValueError:
                     pass
+            elif r.get("status") == "no_interface":
+                # A folded pair with no contact interface scores 0.0 on
+                # contact/interface metrics so denominators stay identical.
+                out.append(0.0)
         return out
 
     calib, lines = {}, []
@@ -276,16 +282,34 @@ def main() -> int:
         for ln in lines:
             fh.write("\t".join(ln) + "\n")
 
-    # depth-stratified null, per PLAN 2.3
+    # depth-stratified null, per PLAN 2.3 (all key metrics + legacy ipsae key)
     strat = defaultdict(list)
+    strat_all = {m: defaultdict(list) for m in ("ipsae", "interface_plddt", "pdockq2")}
     for r in rows:
-        if r["arm"] != "R1" or not r.get("ipsae"):
+        if r["arm"] != "R1" or r.get("status") == "missing_output":
             continue
         d = min(int(r.get("msa_depth_a") or 0), int(r.get("msa_depth_b") or 0))
         b = "lt50" if d < 50 else ("50_500" if d < 500 else "ge500")
-        strat[b].append(float(r["ipsae"]))
-    depth_tbl = {k: {"n": len(v), "cutoff_5pct_fpr": threshold_at_fpr(v, 0.05)}
+        for m in ("ipsae", "interface_plddt", "pdockq2"):
+            v = r.get(m, "")
+            if v not in ("", None):
+                fv = float(v)
+                strat_all[m][b].append(fv)
+                if m == "ipsae":
+                    strat[b].append(fv)
+            elif r.get("status") == "no_interface":
+                strat_all[m][b].append(0.0)
+                if m == "ipsae":
+                    strat[b].append(0.0)
+    depth_tbl = {k: {"n": len(v), "cutoff_5pct_fpr": threshold_at_fpr(v, 0.05),
+                     "cutoff_1pct_fpr": threshold_at_fpr(v, 0.01)}
                  for k, v in strat.items()}
+    depth_tbl_all = {
+        m: {k: {"n": len(v), "cutoff_5pct_fpr": threshold_at_fpr(v, 0.05),
+                "cutoff_1pct_fpr": threshold_at_fpr(v, 0.01)}
+            for k, v in bins.items()}
+        for m, bins in strat_all.items()
+    }
 
     bad_pae = sum(int(r["pae_shape_mismatch"]) for r in rows)
     bad_sasa = sum(int(r["sasa_failed"]) for r in rows)
@@ -306,7 +330,9 @@ def main() -> int:
         "missing_output": missing,
         "clean_extraction": (bool(rows) and bad_pae == 0 and bad_sasa == 0
                              and missing == 0),
-        "calibration": calib, "depth_stratified_ipsae_null": depth_tbl,
+        "calibration": calib,
+        "depth_stratified_ipsae_null": depth_tbl,
+        "depth_stratified_null": depth_tbl_all,
         "seed": args.seed, "recycling_steps": args.recycling,
         "diffusion_samples": args.samples,
     }

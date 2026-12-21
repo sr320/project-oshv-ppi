@@ -119,6 +119,67 @@ HOST_CATEGORIES = [
     ]),
 ]
 
+# Subfamily buckets per arm for family-balanced host selection (avoids giant
+# proteins crowding out compact effectors such as caspases, E2s, Bcl-2, C1qDC,
+# lectins, lysozymes, and defensins).
+HOST_SUBFAMILIES = {
+    "A3": [
+        ("caspase", [r"\bcaspase\b"]),
+        ("bcl2", [r"\bbcl-2\b", r"\bbcl2\b", r"\bbax\b", r"\bbak\b"]),
+        ("fadd_apop", [r"\bfadd\b", r"\btradd\b", r"apoptosis", r"apoptotic"]),
+        ("iap_bir", [r"inhibitor of apoptosis", r"baculoviral iap", r"\bbir\b"]),
+        ("e2_ub", [r"ubiquitin-conjugating enzyme e2"]),
+        ("e3_cullin_skp", [r"e3 ubiquitin", r"ubiquitin-protein ligase", r"\bcullin\b", r"\bskp[12]\b"]),
+    ],
+    "A1": [
+        ("tlr", [r"toll-like receptor", r"toll receptor", r"\btlr\d*\b"]),
+        ("c1q", [r"c1q", r"complement c1q"]),
+        ("lectin", [r"c-type lectin", r"galectin", r"\blectin\b", r"macrophage mannose receptor"]),
+        ("integrin", [r"\bintegrin\b"]),
+        ("scavenger", [r"scavenger receptor"]),
+        ("ficolin_pgrp_comp", [
+            r"fibrinogen-related", r"fibrinogen c domain", r"peptidoglycan recognition",
+            r"\bpgrp\b", r"gram-negative bacteria-binding", r"\bcd109\b",
+            r"complement component", r"\bficolin\b", r"collectin",
+        ]),
+    ],
+    "A2": [
+        ("myd88_traf_nfkb", [
+            r"myd88", r"\btraf\d?\b", r"inhibitor of nuclear factor kappa",
+            r"\bikk\b", r"nuclear factor nf-kappa-b", r"\brelish\b",
+        ]),
+        ("irf_sting_rigi", [
+            r"interferon regulatory factor", r"\birf\d\b", r"stimulator of interferon",
+            r"\bsting\b", r"\brig-i\b", r"\bddx58\b", r"\bifih1\b",
+            r"melanoma differentiation", r"\btbk1\b", r"\bcgas\b",
+        ]),
+        ("jak_stat", [r"janus kinase", r"\bjak\d?\b", r"signal transducer and activator", r"\bstat\d\b"]),
+        ("antiviral_isg", [
+            r"viperin", r"\brsad2\b", r"double-stranded rna-specific adenosine deaminase",
+            r"\badar\b", r"2'-5'-oligoadenylate", r"\boas\d?\b",
+            r"eukaryotic translation initiation factor 2-alpha kinase", r"interferon-induced",
+        ]),
+        ("autophagy_rnai", [r"autophagy", r"\batg\d+\b", r"beclin", r"\bdicer\b", r"argonaute"]),
+    ],
+    "A4": [
+        ("hsp", [r"heat shock", r"\bhsp\d+\b"]),
+        ("amp", [r"lysozyme", r"defensin", r"bactericidal"]),
+        ("antioxidant", [
+            r"superoxide dismutase", r"\bcatalase\b", r"glutathione peroxidase",
+            r"glutathione s-transferase", r"\bperoxiredoxin\b", r"thioredoxin",
+        ]),
+        ("cathepsin", [r"\bcathepsin\b"]),
+        ("metal_iron", [r"\bferritin\b", r"metallothionein"]),
+    ],
+}
+
+_COMPILED_SUBFAMILIES = {
+    arm: [(bname, [re.compile(p, re.I) for p in pats]) for bname, pats in buckets]
+    for arm, buckets in HOST_SUBFAMILIES.items()
+}
+
+R2_HOST_TARGET = 120
+
 IMMUNE_ANY = [re.compile(p, re.I) for _, pats in HOST_CATEGORIES for p in pats]
 
 # Product names that are never useful folding targets.
@@ -238,11 +299,22 @@ def annotate_topology(seq: str, method: str):
 
 
 def ectodomain(seq: str, topo):
-    """Largest soluble extracellular stretch: drop the signal peptide and TM anchors."""
+    """Select the likely extracellular stretch using SP/type-I and positive-inside rules.
+
+    - If a signal peptide and a single TM helix are present, take the N-terminal
+      region between SP cleavage and the TM helix (classic Type I ectodomain).
+    - Otherwise, among non-TM segments >= MIN_CHAIN_AA, apply the positive-inside
+      rule (cytosolic loops are enriched in K+R relative to extracellular regions),
+      picking the longest segment within +0.03 of the lowest K+R fraction.
+    """
     start = topo["sp_cleavage"] or 0
     tms = topo["tm_segments"]
     if not tms:
         return seq[start:], "sp_trim" if start else "none"
+    if topo["sp_cleavage"] and len(tms) == 1:
+        a, b = start, tms[0][0]
+        if b - a >= MIN_CHAIN_AA:
+            return seq[a:b], "ecto_sp_type1"
     pieces, cur = [], start
     for a, b in tms:
         if a > cur:
@@ -252,8 +324,18 @@ def ectodomain(seq: str, topo):
         pieces.append((cur, len(seq)))
     if not pieces:
         return "", "all_tm"
-    a, b = max(pieces, key=lambda p: p[1] - p[0])
-    return seq[a:b], "ecto_trim"
+    cand = [p for p in pieces if p[1] - p[0] >= MIN_CHAIN_AA]
+    if not cand:
+        a, b = max(pieces, key=lambda p: p[1] - p[0])
+        return seq[a:b], "ecto_pos_inside"
+    def kr_frac(p):
+        sub = seq[p[0]:p[1]].upper()
+        return (sub.count("K") + sub.count("R")) / len(sub)
+    scored = [(kr_frac(p), p[1] - p[0], p) for p in cand]
+    min_kr = min(s[0] for s in scored)
+    near_min = [s for s in scored if s[0] <= min_kr + 0.03]
+    _, _, (a, b) = max(near_min, key=lambda s: s[1])
+    return seq[a:b], "ecto_pos_inside"
 
 
 def mature(seq: str, topo):
@@ -328,7 +410,7 @@ def pfam_domains(seqs, pfam_db, hmmscan, cpus=2, evalue=1e-5):
             f = line.split()
             if len(f) < 23:
                 continue
-            # domtblout: 0 target(Pfam) 3 query 11 i-Evalue 19 env_from 20 env_to
+            # domtblout: 0 target(Pfam) 3 query 12 i-Evalue 19 env_from 20 env_to
             try:
                 if float(f[12]) > evalue:
                     continue
@@ -431,20 +513,96 @@ def load_viral():
     fa = PHASE0 / "oshv1_uvar_unique.faa"
     if not fa.exists():
         raise SystemExit(f"Missing {fa}. Run scripts/00_fetch_and_triage.py first.")
+    meta_by_id = {}
+    tsv = PHASE0 / "oshv1_uvar_orfs.tsv"
+    if tsv.exists():
+        import csv
+        with tsv.open() as fh:
+            for r in csv.DictReader(fh, delimiter="\t"):
+                pid = r.get("protein_id", "")
+                if pid:
+                    try:
+                        pct_id = float(r.get("pct_identity_vs_refseq") or 0.0)
+                    except ValueError:
+                        pct_id = 0.0
+                    meta_by_id[pid] = {
+                        "pct_identity_vs_refseq": pct_id,
+                        "ref_protein_id": r.get("ref_protein_id", ""),
+                        "uvar_status": r.get("uvar_status", ""),
+                    }
     out = []
     for name, seq in read_fasta(fa.open()):
         parts = name.split()
         meta = dict(
             p.split("=", 1) for p in parts[1:] if "=" in p
         )
+        pid = parts[0]
+        tmeta = meta_by_id.get(pid, {})
         out.append({
-            "id": parts[0],
+            "id": pid,
             "orf": parts[1] if len(parts) > 1 and "=" not in parts[1] else "",
             "cls": meta.get("class", "uncharacterized"),
-            "status": meta.get("status", ""),
+            "status": tmeta.get("uvar_status") or meta.get("status", ""),
+            "pct_identity_vs_refseq": tmeta.get("pct_identity_vs_refseq", 100.0),
+            "ref_protein_id": tmeta.get("ref_protein_id", ""),
             "seq": seq.rstrip("*"),
         })
     return out
+
+
+def load_viral_refseq():
+    """Load deduplicated OsHV-1 RefSeq (NC_005881.2) proteins keyed by protein_id."""
+    fa = PHASE0 / "oshv1_refseq_unique.faa"
+    if not fa.exists():
+        return {}
+    out = {}
+    for name, seq in read_fasta(fa.open()):
+        parts = name.split()
+        out[parts[0]] = {
+            "id": parts[0],
+            "orf": parts[1] if len(parts) > 1 else "",
+            "seq": seq.rstrip("*"),
+        }
+    return out
+
+
+def select_balanced_host(kept, arm: str, want: int, rng: random.Random):
+    """Round-robin across subfamily buckets, preferring compact/moderate proteins."""
+    buckets = defaultdict(list)
+    rules = _COMPILED_SUBFAMILIES.get(arm, [])
+    for p in kept:
+        nm = p.get("name") or ""
+        bname = "other"
+        for name, pats in rules:
+            if any(rx.search(nm) for rx in pats):
+                bname = name
+                break
+        buckets[bname].append(p)
+
+    # Prefer compact/moderate proteins (<= 900 aa first, then closest to 350 aa)
+    def pref_key(p):
+        ln = len(p["seq"])
+        return (0 if ln <= 900 else 1, abs(ln - 350), p["id"])
+
+    order = [b for b, _ in rules if b in buckets] + (["other"] if "other" in buckets else [])
+    for b in order:
+        buckets[b].sort(key=pref_key)
+
+    selected = []
+    idx = {b: 0 for b in order}
+    while len(selected) < want:
+        progressed = False
+        for b in order:
+            if len(selected) >= want:
+                break
+            i = idx[b]
+            if i < len(buckets[b]):
+                selected.append(buckets[b][i])
+                idx[b] = i + 1
+                progressed = True
+        if not progressed:
+            break
+    return selected
 
 
 def load_host(raw_dir: Path):
@@ -592,7 +750,8 @@ def main() -> int:
 
     log("[2/7] loading viral ORFs")
     viral = load_viral()
-    log(f"      {len(viral)} unique OsHV-1 uVarA ORFs")
+    refseq_viral = load_viral_refseq()
+    log(f"      {len(viral)} unique OsHV-1 uVarA ORFs ({len(refseq_viral)} RefSeq alleles loaded)")
 
     log("[3/7] loading host proteome")
     host_all = load_host(raw_dir)
@@ -636,18 +795,54 @@ def main() -> int:
 
     for arm in ("A1", "A2", "A3", "A4"):
         want = ARM_PLAN[arm]["viral"]
-        for v in sorted(pools[arm], key=lambda v: -len(v["seq"]))[:want]:
-            t = vtopo[v["id"]]
-            seq, trim = ectodomain(v["seq"], t) if arm == "A1" else mature(v["seq"], t)
-            if len(seq) >= MIN_CHAIN_AA:
-                staged.append((f"{v['id']}|{arm}", "oshv1", arm, seq, t, trim, v["id"]))
+        if arm == "A4":
+            # Prioritize uVar-unique and most divergent ORFs (not longest).
+            # Pair divergent ORFs with their RefSeq allele so A4 can actually
+            # test uVar vs RefSeq polymorphism sensitivity.
+            def a4_key(v):
+                st = v.get("status", "")
+                rank = 0 if st == "uvar_unique" else (1 if st == "divergent_uvar" else 2)
+                return (rank, float(v.get("pct_identity_vs_refseq", 100.0)), 0 if len(v["seq"]) <= 900 else 1, v["id"])
+            # Include all divergent/uVar-unique ORFs from the genome, preferring A4 pool
+            a4_pool = sorted(
+                pools["A4"] + [v for v in viral if v["status"] in ("uvar_unique", "divergent_uvar") and v not in pools["A4"]],
+                key=a4_key,
+            )
+            seen_a4 = set()
+            uvar_cap = max(1, want // 2) if refseq_viral else want
+            a4_added = 0
+            for v in a4_pool:
+                if a4_added >= uvar_cap or v["id"] in seen_a4:
+                    continue
+                t = vtopo[v["id"]]
+                seq, trim = mature(v["seq"], t)
+                if len(seq) < MIN_CHAIN_AA:
+                    continue
+                seen_a4.add(v["id"])
+                staged.append((f"{v['id']}|A4", "oshv1", "A4", seq, t, trim, v["id"]))
+                a4_added += 1
+                ref_id = v.get("ref_protein_id", "")
+                if v.get("status") == "divergent_uvar" and ref_id and ref_id in refseq_viral:
+                    rv = refseq_viral[ref_id]
+                    rt = annotate_topology(rv["seq"], args.sptm)
+                    rseq, rtrim = mature(rv["seq"], rt)
+                    if len(rseq) >= MIN_CHAIN_AA:
+                        staged.append((f"{ref_id}|A4ref", "oshv1", "A4", rseq, rt, rtrim, ref_id))
+        else:
+            def bio_v_key(v):
+                return (0 if v["cls"] != "uncharacterized" else 1, 0 if len(v["seq"]) <= 900 else 1, v["id"])
+            for v in sorted(pools[arm], key=bio_v_key)[:want]:
+                t = vtopo[v["id"]]
+                seq, trim = ectodomain(v["seq"], t) if arm == "A1" else mature(v["seq"], t)
+                if len(seq) >= MIN_CHAIN_AA:
+                    staged.append((f"{v['id']}|{arm}", "oshv1", arm, seq, t, trim, v["id"]))
 
     collapse_method = None
     for arm in ("A1", "A2", "A3", "A4"):
         want = ARM_PLAN[arm]["host"]
         kept, method = cdhit_collapse(cats[arm], args.identity, cdhit_bin)
         collapse_method = collapse_method or method
-        for p in sorted(kept, key=lambda x: -len(x["seq"]))[:want]:
+        for p in select_balanced_host(kept, arm, want, rng):
             t = annotate_topology(p["seq"], args.sptm)
             seq, trim = ectodomain(p["seq"], t) if arm == "A1" else mature(p["seq"], t)
             if len(seq) >= MIN_CHAIN_AA:
@@ -657,6 +852,7 @@ def main() -> int:
     # R1 background grid
     r1_host_pool = [p for p in cats["_nonimmune"] if MIN_CHAIN_AA <= len(p["seq"]) <= 900]
     r1_hosts = rng.sample(r1_host_pool, min(ARM_PLAN["R1"]["host"], len(r1_host_pool)))
+    r1_host_ids = {p["id"] for p in r1_hosts}
     r1_virals = rng.sample(viral, min(ARM_PLAN["R1"]["viral"], len(viral)))
     for v in r1_virals:
         t = vtopo[v["id"]]
@@ -668,6 +864,43 @@ def main() -> int:
         seq, trim = mature(p["seq"], t)
         if len(seq) >= MIN_CHAIN_AA:
             staged.append((f"{p['id']}|R1", "cgigas", "R1", seq, t, trim, p["id"]))
+
+    # R2 independent host pool (disjoint from R1), length-matched to A1-A4 host lengths
+    bio_host_lens = sorted(len(sq) for _, sp, am, sq, _, _, _ in staged
+                           if sp == "cgigas" and am in ("A1", "A2", "A3", "A4"))
+    r2_host_cand = [p for p in cats["_nonimmune"]
+                    if p["id"] not in r1_host_ids and MIN_CHAIN_AA <= len(p["seq"]) <= args.max_complex]
+    r2_kept, _ = cdhit_collapse(r2_host_cand, args.identity, cdhit_bin)
+    if bio_host_lens and r2_kept:
+        def qtile(xs, q):
+            return xs[min(len(xs) - 1, int(q * len(xs)))]
+        edges = [qtile(bio_host_lens, q) for q in (0.0, 0.25, 0.5, 0.75, 1.0)]
+        r2_bins = [[] for _ in range(4)]
+        for p in r2_kept:
+            ln = len(p["seq"])
+            for bi in range(4):
+                lo_e = edges[bi]
+                hi_e = edges[bi + 1] + (1 if bi == 3 else 0)
+                if lo_e <= ln < hi_e:
+                    r2_bins[bi].append(p)
+                    break
+        per_bin = max(1, R2_HOST_TARGET // 4)
+        r2_hosts = []
+        for b in r2_bins:
+            rng.shuffle(b)
+            r2_hosts.extend(b[:per_bin])
+        if len(r2_hosts) < R2_HOST_TARGET:
+            picked = {p["id"] for p in r2_hosts}
+            rest = [p for p in r2_kept if p["id"] not in picked]
+            rng.shuffle(rest)
+            r2_hosts.extend(rest[: R2_HOST_TARGET - len(r2_hosts)])
+    else:
+        r2_hosts = rng.sample(r2_kept, min(R2_HOST_TARGET, len(r2_kept)))
+    for p in r2_hosts:
+        t = annotate_topology(p["seq"], args.sptm)
+        seq, trim = mature(p["seq"], t)
+        if len(seq) >= MIN_CHAIN_AA:
+            staged.append((f"{p['id']}|R2", "cgigas", "R2", seq, t, trim, p["id"]))
 
     # Resolve domains for everything above the split threshold.
     oversize = {b: sq for b, _, _, sq, _, _, _ in staged if len(sq) > SPLIT_THRESHOLD}
@@ -726,16 +959,61 @@ def main() -> int:
             for h in by_arm_h[arm]:
                 add(arm, v, h)
 
-    # --- R2: depth/length-matched random, matched to A1-A4 complex lengths ---
-    bio_lens = [p["complex_len"] for p in pairs if p["arm"] in ("A1", "A2", "A3", "A4")]
-    if bio_lens and by_arm_v["R1"] and by_arm_h["R1"]:
-        lo, hi = min(bio_lens), max(bio_lens)
-        tries = 0
-        while sum(1 for p in pairs if p["arm"] == "R2") < R2_PAIRS and tries < R2_PAIRS * 60:
-            tries += 1
-            v = rng.choice(by_arm_v["R1"])
-            h = rng.choice(by_arm_h["R1"])
-            if lo <= v["length_aa"] + h["length_aa"] <= hi:
+    # --- R2: independent host pool x A1-A4 viral chains, length-matched -----
+    # Uses an independent non-immune host pool (disjoint from R1) and samples
+    # viral chains from A1-A4 proportionally so R2 matches both the viral
+    # MSA-depth distribution and the complex-length quartile distribution of
+    # A1-A4, without replacement and without overlapping R1.
+    bio_pairs = [p for p in pairs if p["arm"] in ("A1", "A2", "A3", "A4")]
+    bio_v_chains = [c for am in ("A1", "A2", "A3", "A4") for c in by_arm_v[am]]
+    r1_keys = {(p["viral_chain"], p["host_chain"]) for p in pairs if p["arm"] == "R1"}
+    r1_src_keys = {(p["viral_chain"].split("|", 1)[0], p["host_chain"].split("|", 1)[0])
+                   for p in pairs if p["arm"] == "R1"}
+    if bio_pairs and bio_v_chains and by_arm_h["R2"]:
+        bio_lens = sorted(p["complex_len"] for p in bio_pairs)
+        def qtile(xs, q):
+            return xs[min(len(xs) - 1, int(q * len(xs)))]
+        edges = [qtile(bio_lens, q) for q in (0.0, 0.25, 0.5, 0.75, 1.0)]
+        bin_target = R2_PAIRS // 4
+        bin_counts = [0, 0, 0, 0]
+        # Build pair pool grouped by complex-length quartile
+        cand_bins = [[], [], [], []]
+        v_used = list({c["chain_id"]: c for c in bio_v_chains}.values())
+        for v in v_used:
+            v_src = v["chain_id"].split("|", 1)[0]
+            for h in by_arm_h["R2"]:
+                h_src = h["chain_id"].split("|", 1)[0]
+                tot = v["length_aa"] + h["length_aa"]
+                if tot > args.max_complex:
+                    continue
+                if (v["chain_id"], h["chain_id"]) in r1_keys or (v_src, h_src) in r1_src_keys:
+                    continue
+                for bi in range(4):
+                    lo_e = edges[bi]
+                    hi_e = edges[bi + 1] + (1 if bi == 3 else 0)
+                    if lo_e <= tot < hi_e:
+                        cand_bins[bi].append((v, h))
+                        break
+        used_r2 = set()
+        for bi in range(4):
+            rng.shuffle(cand_bins[bi])
+            for v, h in cand_bins[bi]:
+                if bin_counts[bi] >= bin_target:
+                    break
+                key = (v["chain_id"], h["chain_id"])
+                if key in used_r2:
+                    continue
+                used_r2.add(key)
+                add("R2", v, h)
+                bin_counts[bi] += 1
+        # Top up if any quartile had fewer available pairs
+        if len(used_r2) < R2_PAIRS:
+            leftover = [vh for b in cand_bins for vh in b if (vh[0]["chain_id"], vh[1]["chain_id"]) not in used_r2]
+            rng.shuffle(leftover)
+            for v, h in leftover:
+                if len(used_r2) >= R2_PAIRS:
+                    break
+                used_r2.add((v["chain_id"], h["chain_id"]))
                 add("R2", v, h)
 
     # --- P: positive PDB benchmarks -----------------------------------------
@@ -769,7 +1047,7 @@ def main() -> int:
             s = list(v["seq"])
             rng.shuffle(s)
             sc = dict(v)
-            sc.update({"chain_id": sid, "arm": "C", "seq": "".join(s),
+            sc.update({"chain_id": sid, "species": "oshv1_shuffled", "arm": "C", "seq": "".join(s),
                        "trim_method": "shuffled", "split_method": "none"})
             shuffled[sid] = sc
             viral_chains.append(sc)
