@@ -478,13 +478,24 @@
     $("findings").innerHTML = `<div class="head">Findings so far</div><ul>` + findings.map((f) => `<li>${f}</li>`).join("") + `</ul>`;
   }
 
+  // A phase without a summary shows the opening of its note, so a long log
+  // never lands on the page uncollapsed.
+  const lead = (note) => {
+    const parts = String(note || "").split(/(?<=[.;])\s+(?=[A-Z0-9])/);
+    let out = "";
+    for (const s of parts) { if (out.length >= 110) break; out += (out ? " " : "") + s; }
+    return out.replace(/;$/, ".");
+  };
+  const phaseBody = (p) => {
+    const note = String(p.note || "");
+    const head = p.summary || (note.length > 280 ? lead(note) : note);
+    return `<p>${esc(head)}</p>` + (note && head !== note ? `<details><summary>Details</summary><p>${esc(note)}</p></details>` : "");
+  };
   const pLabel = { done: "Done", in_progress: "In progress", not_started: "Not started" };
   $("phases").innerHTML = data.phases.map((p) =>
     `<div class="card phase ${esc(p.status)}"><div class="top"><span class="num">${esc(p.id)}</span><h3>${esc(p.title)}</h3></div>` +
     `<div class="status"><span class="dot"></span>${esc(pLabel[p.status] || p.status)}</div>` +
-    (p.summary
-      ? `<p>${esc(p.summary)}</p>` + (p.note ? `<details><summary>Details</summary><p>${esc(p.note)}</p></details>` : "")
-      : `<p>${esc(p.note)}</p>`) +
+    phaseBody(p) +
     `</div>`
   ).join("");
 
@@ -664,9 +675,9 @@
     : `<h3>MSA depth across ${fmt(msa.n_chains)} chains</h3><p class="sub">Median depth: OsHV-1 ${fmt(msa.median_viral)} · <i>C. gigas</i> ${fmt(msa.median_host)}` +
       (msa.n_benchmark ? ` · PDB benchmarks ${fmt(msa.median_benchmark)}` : "") + `. A pair takes the stratum of its shallower chain.</p>` +
       `<div class="scroll"><table><thead><tr><th>Depth stratum</th><th class="num">OsHV-1</th><th class="num">C. gigas</th>` +
-      (msa.n_benchmark ? `<th class="num">PDB</th>` : "") + `<th class="num">All</th></tr></thead><tbody>` +
+      (msa.n_benchmark ? `<th class="num">PDB</th>` : "") + (msa.n_shuffled ? `<th class="num">Shuffled</th>` : "") + `<th class="num">All</th></tr></thead><tbody>` +
       msa.strata.map((s) => `<tr><td>${esc(s.label)}</td><td class="num">${fmt(s.viral)}</td><td class="num">${fmt(s.host)}</td>` +
-        (msa.n_benchmark ? `<td class="num">${fmt(s.benchmark)}</td>` : "") + `<td class="num">${fmt(s.n)}</td></tr>`).join("") +
+        (msa.n_benchmark ? `<td class="num">${fmt(s.benchmark)}</td>` : "") + (msa.n_shuffled ? `<td class="num">${fmt(s.shuffled)}</td>` : "") + `<td class="num">${fmt(s.n)}</td></tr>`).join("") +
       `</tbody></table></div>`;
 
   const rep = data.replication;

@@ -171,14 +171,21 @@ def num(val: str | None, default: float | None = None) -> float | None:
 
 def parse_msa_depth(rows: list[dict], where: str) -> dict:
     strata = {"<50": 0, "50–500": 0, "≥500": 0}
-    groups = {"viral": dict(strata), "host": dict(strata), "benchmark": dict(strata)}
-    depths: dict[str, list[int]] = {"viral": [], "host": [], "benchmark": []}
+    names = ("viral", "host", "benchmark", "shuffled")
+    groups = {g: dict(strata) for g in names}
+    depths: dict[str, list[int]] = {g: [] for g in names}
     for r in rows:
         d = int(num(r.get("msa_depth"), 0) or 0)
         label = "<50" if d < 50 else "50–500" if d < 500 else "≥500"
         strata[label] += 1
         sp = (r.get("species") or "").lower()
-        if "oshv" in sp or "viral" in sp:
+        # Residue-shuffled controls (species oshv1_shuffled, or arm C in older
+        # manifests) fold with a query-only MSA; counting them as viral would
+        # drag the viral depth median toward 1.
+        arm = (r.get("arm_set") or r.get("arm") or "").strip()
+        if "shuf" in sp or "|shuf" in (r.get("chain_id") or "") or arm == "C":
+            g = "shuffled"
+        elif "oshv" in sp or "viral" in sp:
             g = "viral"
         elif "pdb" in sp or "benchmark" in sp:
             g = "benchmark"
@@ -200,12 +207,14 @@ def parse_msa_depth(rows: list[dict], where: str) -> dict:
                 "viral": groups["viral"][k],
                 "host": groups["host"][k],
                 "benchmark": groups["benchmark"][k],
+                "shuffled": groups["shuffled"][k],
             }
             for k, v in strata.items()
         ],
         "n_viral": len(depths["viral"]),
         "n_host": len(depths["host"]),
         "n_benchmark": len(depths["benchmark"]),
+        "n_shuffled": len(depths["shuffled"]),
         "median_viral": med(depths["viral"]),
         "median_host": med(depths["host"]),
         "median_benchmark": med(depths["benchmark"]),

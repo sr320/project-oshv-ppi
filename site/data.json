@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-20T00:21:05+00:00",
-  "commit": "b76a813",
+  "generated_at": "2026-12-21T02:30:21+00:00",
+  "commit": "09415cd",
   "repo_url": "https://github.com/sr320/project-oshv-ppi",
   "gannet_url": "https://gannet.fish.washington.edu/v1_web/project-oshv-ppi",
   "gannet_available": false,
@@ -1078,29 +1078,33 @@
       {
         "label": "<50",
         "n": 123,
-        "viral": 117,
+        "viral": 73,
         "host": 3,
-        "benchmark": 3
+        "benchmark": 3,
+        "shuffled": 44
       },
       {
         "label": "50\u2013500",
         "n": 63,
         "viral": 27,
         "host": 33,
-        "benchmark": 3
+        "benchmark": 3,
+        "shuffled": 0
       },
       {
         "label": "\u2265500",
         "n": 679,
         "viral": 20,
         "host": 603,
-        "benchmark": 56
+        "benchmark": 56,
+        "shuffled": 0
       }
     ],
-    "n_viral": 164,
+    "n_viral": 120,
     "n_host": 639,
     "n_benchmark": 62,
-    "median_viral": 42.0,
+    "n_shuffled": 44,
+    "median_viral": 43.0,
     "median_host": 4377,
     "median_benchmark": 7810.5
   },
