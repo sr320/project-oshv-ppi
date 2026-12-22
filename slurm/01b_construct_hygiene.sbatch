@@ -44,11 +44,12 @@ fi
 # once and cached as results/phase1_constructs/arm_p_benchmarks.json.
 if [[ ! -s "${REPO_ROOT}/results/phase1_constructs/arm_p_benchmarks.json" ]]; then
     echo "Building arm P benchmark set from RCSB..."
-    # --target 60 rather than the plan's 35. The BIR, RING-E2 and PRR pools are
-    # exhausted at 4/3/5 distinct complexes whatever the target, so the default
-    # 35 yields only 20 positives. Raising it grows the virus x host category
-    # (8 -> 15), which is the class this campaign actually screens, and brings
-    # the positive set to 27.
+    # --target 60 rather than the plan's 35, which yields 30 positives:
+    # bir_caspase 3, ring_e2 10, prr_ligand 5, viral_host 12. The BIR and PRR
+    # pools really are small (37 and ~27 search hits, mostly peptides), but
+    # RING-E2 is not: it was capped at 3 by a dedupe signature that truncated
+    # names to 24 characters, exactly the length of "E3 ubiquitin-protein
+    # ligase", so every RING E3 x E2 complex collapsed onto the first one kept.
     python3 "${REPO_ROOT}/scripts/01c_build_arm_p.py" --target 60 || \
         echo "WARNING: arm P build failed; continuing without benchmarks." >&2
 fi

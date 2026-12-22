@@ -17,6 +17,7 @@ Needs outbound access to rcsb.org (available on the Tillicum login node).
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import re
 import sys
@@ -32,6 +33,17 @@ SEARCH = "https://search.rcsb.org/rcsbsearch/v2/query"
 DATA = "https://data.rcsb.org/rest/v1/core"
 UA = "project-oshv-ppi/1.0"
 
+# A search that errors returns no ids, which is indistinguishable from a query
+# that matched nothing. The set would then be silently short, and 01b caches
+# whatever was written. Failures are recorded so main() can refuse to write.
+SEARCH_FAILURES: list[str] = []
+
+# Anything that can come back from a socket mid-request. http.client exceptions
+# (IncompleteRead, RemoteDisconnected) are not URLError, and before Python 3.10
+# a socket timeout during read() is not TimeoutError either.
+TRANSPORT = (urllib.error.URLError, TimeoutError, json.JSONDecodeError,
+             http.client.HTTPException, OSError)
+
 # Antibody-derived binders are a different interaction class from the
 # virus-host and domain-domain contacts this campaign screens: their
 # interfaces are CDR-loop driven, so a positive set padded with them would
@@ -45,12 +57,50 @@ ANTIBODY = re.compile(
 # complexes that fall outside protein-only 1:1 host-pathogen binding.
 EXCLUDE_ARTIFACT = re.compile(
     r"\bprotac\b|ternary complex|compound\s+\d|molecular glue|degrader|"
-    r"sumo[- ]?modified|covalent|suicide|thioester|cross[- ]?linked|"
-    r"antagonist|synthetic|phage display|affibody|darpin|monobody|"
+    r"sumo[- ]?modified|(?<!non-)(?<!non )covalent|suicide|"
+    r"cross[- ]?linked|thioester[- ]?(?:bond|linked|intermediate|adduct)|"
+    r"\bsynthetic\b|phage display|affibody|darpin|monobody|"
     r"\bphage\b|bacteriophage|staphylokinase|dc-sign|cd209|"
     r"adhiron|affimer|anticalin|knottin", re.I)
 
 RING_PFAMS = {"PF00097", "PF13639", "PF13920", "PF14634"}
+
+# A bacteriophage carries "Viruses" in its lineage exactly as a herpesvirus
+# does, so lineage alone admitted a Clostridium toxin (2A78) as virus x host.
+# Phage taxon and strain names say so in words; eukaryotic viruses never do.
+PHAGE = re.compile(r"phage|Caudovir|Microvir|Inovir|Tectivir|Levivir", re.I)
+
+# A PROTAC or molecular glue creates an interface between two proteins that do
+# not otherwise touch, so the complex is not a protein-protein positive. 8DSO
+# (BTK x cIAP1, ligand TOO at 1108 Da) passed every name-based filter; its
+# siblings 6W7O/6W8I were caught only because their titles say "Ternary".
+# Natural cofactors are kept: the heaviest here, FAD, is 785 Da.
+LIGAND_MAX_DA = 900.0
+COFACTORS = {
+    "ATP", "ADP", "AMP", "ANP", "ACP", "AGS", "GTP", "GDP", "GNP", "GSP",
+    "NAD", "NAI", "NAP", "NDP", "FAD", "FMN", "HEM", "HEC", "SAM", "SAH",
+    "COA", "ACO", "BTN", "TPP", "PLP", "B12", "CLA", "BCL", "MGD", "UDP",
+    "UTP", "CTP", "CDP", "F6P", "G6P", "PEP", "GSH", "GTT",
+}
+CHEMCOMP_WT: dict[str, float] = {}
+
+
+def bridging_ligand(pdb_id, entry):
+    """Heaviest non-cofactor ligand in the entry, or 0.0 if there is none."""
+    ids = (entry.get("rcsb_entry_container_identifiers", {})
+           .get("non_polymer_entity_ids") or [])
+    worst = 0.0
+    for nid in ids:
+        ne = get(f"{DATA}/nonpolymer_entity/{pdb_id}/{nid}")
+        comp = ((ne.get("pdbx_entity_nonpoly") or {}).get("comp_id") or "").upper()
+        if not comp or comp in COFACTORS:
+            continue
+        if comp not in CHEMCOMP_WT:
+            ci = get(f"{DATA}/chemcomp/{comp}")
+            CHEMCOMP_WT[comp] = float(
+                ((ci.get("chem_comp") or {}).get("formula_weight") or 0.0))
+        worst = max(worst, CHEMCOMP_WT[comp])
+    return worst
 
 # Category -> structured RCSB queries. Pfam-domain and taxonomy predicates
 # are used instead of full-text, which matched any entry merely MENTIONING a
@@ -117,8 +167,21 @@ def post(url, payload, retries=4):
                 if getattr(fh, "status", 200) == 204 or not raw.strip():
                     return {}
                 return json.loads(raw)
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        except urllib.error.HTTPError as exc:
+            if 400 <= exc.code < 500 and exc.code != 429:
+                # A malformed query fails the same way every time; retrying it
+                # four times only adds 12 s of sleep before the same answer.
+                SEARCH_FAILURES.append(f"HTTP {exc.code} {url}")
+                print(f"    search failed, not retried: HTTP {exc.code}", file=sys.stderr)
+                return {}
             if attempt == retries - 1:
+                SEARCH_FAILURES.append(f"HTTP {exc.code} {url}")
+                print(f"    search failed: {exc}", file=sys.stderr)
+                return {}
+            time.sleep(2 * (attempt + 1))
+        except TRANSPORT as exc:
+            if attempt == retries - 1:
+                SEARCH_FAILURES.append(f"{type(exc).__name__} {url}")
                 print(f"    search failed: {exc}", file=sys.stderr)
                 return {}
             time.sleep(2 * (attempt + 1))
@@ -137,7 +200,7 @@ def get(url, retries=4):
             if attempt == retries - 1:
                 return {}
             time.sleep(2 * (attempt + 1))
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
+        except TRANSPORT:
             if attempt == retries - 1:
                 return {}
             time.sleep(2 * (attempt + 1))
@@ -164,26 +227,6 @@ def search_entries(node, rows=25):
                             "results_content_type": ["experimental"]},
     }
     return [h["identifier"] for h in post(SEARCH, q).get("result_set", [])]
-
-
-SUBUNIT_TAIL = re.compile(
-    r"[\s,_-]*(?:chain|subunit)?[\s,_-]*"
-    r"(?:alpha|beta|gamma|delta|heavy|light)\s*$", re.I)
-
-
-def homotypic_names(n1: str, n2: str) -> bool:
-    """True when two chain names differ only by a subunit qualifier.
-
-    Sequence identity does not separate these: snaclec alpha and beta share a
-    fold but only 0.054 4-mer overlap, below several genuine receptor x ligand
-    pairs in the same set. The descriptions do separate them.
-    """
-    def norm(n: str) -> str:
-        s = re.sub(r"\s+", " ", (n or "").strip().lower())
-        return SUBUNIT_TAIL.sub("", s).strip()
-
-    a, b = norm(n1), norm(n2)
-    return bool(a) and a == b
 
 
 def kmer_overlap(a: str, b: str, k: int = 4) -> float:
@@ -225,11 +268,15 @@ def fetch_complex(pdb_id, min_aa, max_chain, max_complex):
     title = (entry.get("struct", {}) or {}).get("title", "")
     if ANTIBODY.search(title) or EXCLUDE_ARTIFACT.search(title):
         return None
+    lig = bridging_ligand(pdb_id, entry)
+    if lig >= LIGAND_MAX_DA:
+        return None          # degrader / molecular glue, not a natural interface
     asm = get(f"{DATA}/assembly/{pdb_id}/1")
-    if asm:
-        inst_cnt = (asm.get("rcsb_assembly_info") or {}).get("polymer_entity_instance_count")
-        if inst_cnt is not None and int(inst_cnt) != 2:
-            return None
+    if not asm:
+        return None          # unverifiable stoichiometry is not a positive
+    inst_cnt = (asm.get("rcsb_assembly_info") or {}).get("polymer_entity_instance_count")
+    if inst_cnt is None or int(inst_cnt) != 2:
+        return None
     chains = []
     for eid in eids:
         ent = get(f"{DATA}/polymer_entity/{pdb_id}/{eid}")
@@ -246,20 +293,28 @@ def fetch_complex(pdb_id, min_aa, max_chain, max_complex):
                  if (a.get("type") or "").lower() == "pfam"}
         srcs = ent.get("rcsb_entity_source_organism") or []
         organism = (srcs[0].get("ncbi_scientific_name") if srcs else "") or ""
+        orgs = {(x.get("ncbi_scientific_name") or "") for x in srcs} - {""}
+        if len(orgs) > 1:
+            # One entity, two source organisms: a fusion construct. 28ZB tethers
+            # an HCMV IE1 peptide to HLA-DR beta, and taking srcs[0] labelled a
+            # host MHC subunit viral, turning an alpha x beta heterodimer into a
+            # virus x host positive.
+            return None
         lineage = []
         for sdict in srcs:
             lineage += [x.get("name", "") for x in (sdict.get("taxonomy_lineage") or [])]
         is_viral = any(x == "Viruses" for x in lineage)
+        is_eukaryote = any(x == "Eukaryota" for x in lineage)
+        is_phage = bool(PHAGE.search(organism)) or any(PHAGE.search(x) for x in lineage)
         if not (min_aa <= len(seq) <= max_chain):
             return None
         if re.search(r"[^ACDEFGHIKLMNPQRSTVWY]", seq):
             return None            # reject non-standard residues (e.g. 'X')
         chains.append({"entity_id": eid, "name": name, "seq": seq,
                        "organism": organism, "is_viral": is_viral,
+                       "is_eukaryote": is_eukaryote, "is_phage": is_phage,
                        "pfam": sorted(x for x in pfams if x)})
     if len(chains) != 2:
-        return None
-    if homotypic_names(chains[0]["name"], chains[1]["name"]):
         return None
     if chains[0]["seq"] + chains[1]["seq"] == "" :
         return None
@@ -309,6 +364,12 @@ def main() -> int:
                 if not rec:
                     continue
                 if spec["require"] == "one_sided_pfam" and qpfam:
+                    if not all(c["pfam"] for c in rec["chains"]):
+                        # An unannotated chain cannot be shown to LACK the query
+                        # domain. Reading the gap as absence admitted the snaclec
+                        # alpha/beta pair (7QAJ) and the RPS4/RRS1 TIR-TIR
+                        # heterodimer (4C6T), both homotypic fold pairings.
+                        continue
                     carriers = sum(1 for c in rec["chains"] if qpfam in c["pfam"])
                     if carriers != 1:
                         # both subunits share the fold (e.g. snake-venom
@@ -326,12 +387,21 @@ def main() -> int:
                     vir = [c["is_viral"] for c in rec["chains"]]
                     if sorted(vir) != [False, True]:
                         continue      # viral-viral or host-host, not virus x host
+                    v = next(c for c in rec["chains"] if c["is_viral"])
+                    h = next(c for c in rec["chains"] if not c["is_viral"])
+                    if v["is_phage"]:
+                        continue      # bacteriophage toxin, not a eukaryotic virus
+                    if not h["is_eukaryote"]:
+                        continue      # the campaign screens viral x eukaryotic host
                 # Dedupe on sequence, normalised description pair, AND pairwise
                 # 4-mer similarity (collapses mouse/human ortholog duplicates
                 # like 1KPS/2GRN as well as redepositions).
                 seqsig = tuple(sorted(c["seq"][:80] for c in rec["chains"]))
+                # Not truncated: "E3 ubiquitin-protein ligase <gene>" is exactly
+                # 24 characters before the gene name, so a 24-char cut made every
+                # RING E3 x E2 complex a duplicate of the first one kept.
                 namesig = tuple(sorted(
-                    re.sub(r"[^a-z0-9]+", "", c["name"].lower())[:24]
+                    re.sub(r"[^a-z0-9]+", "", c["name"].lower())
                     for c in rec["chains"]))
                 if seqsig in sigs or namesig in sigs:
                     continue
@@ -350,6 +420,13 @@ def main() -> int:
         if got < per_cat:
             print(f"    WARNING: {cat} yielded {got}/{per_cat}")
 
+    if SEARCH_FAILURES:
+        print(f"\nERROR: {len(SEARCH_FAILURES)} search(es) failed; refusing to write "
+              f"a benchmark set that would be silently short:", file=sys.stderr)
+        for f in SEARCH_FAILURES:
+            print(f"  {f}", file=sys.stderr)
+        return 1
+
     out = OUT / "arm_p_benchmarks.json"
     out.write_text(json.dumps({
         "generated_by": "scripts/01c_build_arm_p.py",
@@ -360,8 +437,13 @@ def main() -> int:
                     "antibody_binders_excluded": True,
                     "redepositions_collapsed": True,
                     "query_mode": "structured Pfam / taxonomy, not full-text",
-                    "one_sided_pfam": "exactly one entity carries the query Pfam",
-                    "viral_host_partner": "eukaryotic, verified per entity"},
+                    "one_sided_pfam": "exactly one entity carries the query Pfam, "
+                                      "both entities Pfam-annotated",
+                    "fusion_constructs_excluded": True,
+                    "max_ligand_da": LIGAND_MAX_DA,
+                    "degrader_glue_complexes_excluded": True,
+                    "viral_host_partner": "eukaryotic virus x eukaryotic host, "
+                                          "bacteriophage excluded"},
         "n": len(kept),
         "by_category": {c: sum(1 for k in kept if k["category"] == c)
                         for c in CATEGORIES},
