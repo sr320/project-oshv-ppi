@@ -44,7 +44,12 @@ fi
 # once and cached as results/phase1_constructs/arm_p_benchmarks.json.
 if [[ ! -s "${REPO_ROOT}/results/phase1_constructs/arm_p_benchmarks.json" ]]; then
     echo "Building arm P benchmark set from RCSB..."
-    python3 "${REPO_ROOT}/scripts/01c_build_arm_p.py" || \
+    # --target 60 rather than the plan's 35. The BIR, RING-E2 and PRR pools are
+    # exhausted at 4/3/5 distinct complexes whatever the target, so the default
+    # 35 yields only 20 positives. Raising it grows the virus x host category
+    # (8 -> 15), which is the class this campaign actually screens, and brings
+    # the positive set to 27.
+    python3 "${REPO_ROOT}/scripts/01c_build_arm_p.py" --target 60 || \
         echo "WARNING: arm P build failed; continuing without benchmarks." >&2
 fi
 
